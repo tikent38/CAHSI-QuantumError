@@ -1,85 +1,37 @@
-gate_set,circuit_type,num_gates,shots,random_seed,noise_model,error_metric
-x,no noise,10,10000,100,FakeFez,0.0
-x,"Fez noise, no correction (Fez 87)",10,10000,100,FakeFez,0.0229
-x,"Fez noise, no correction (Fez 86)",10,10000,100,FakeFez,0.0056
-x,"Fez noise, bit-flip, if blocks",10,10000,100,FakeFez,0.0387
-x,"Fez noise, bit-flip, Toffoli",10,10000,100,FakeFez,0.0134
-x,"Fez noise, phase-flip, if blocks",10,10000,100,FakeFez,0.0404
-x,"Fez noise, phase-flip, Toffoli",10,10000,100,FakeFez,0.012
-x,no noise,50,10000,100,FakeFez,0.0
-x,"Fez noise, no correction (Fez 87)",50,10000,100,FakeFez,0.0414
-x,"Fez noise, no correction (Fez 86)",50,10000,100,FakeFez,0.0147
-x,"Fez noise, bit-flip, if blocks",50,10000,100,FakeFez,0.0424
-x,"Fez noise, bit-flip, Toffoli",50,10000,100,FakeFez,0.0124
-x,"Fez noise, phase-flip, if blocks",50,10000,100,FakeFez,0.0404
-x,"Fez noise, phase-flip, Toffoli",50,10000,100,FakeFez,0.012
-x,no noise,100,10000,100,FakeFez,0.0
-x,"Fez noise, no correction (Fez 87)",100,10000,100,FakeFez,0.0604
-x,"Fez noise, no correction (Fez 86)",100,10000,100,FakeFez,0.0276
-x,"Fez noise, bit-flip, if blocks",100,10000,100,FakeFez,0.0416
-x,"Fez noise, bit-flip, Toffoli",100,10000,100,FakeFez,0.0154
-x,"Fez noise, phase-flip, if blocks",100,10000,100,FakeFez,0.0404
-x,"Fez noise, phase-flip, Toffoli",100,10000,100,FakeFez,0.012
-x,no noise,500,10000,100,FakeFez,0.0
-x,"Fez noise, no correction (Fez 87)",500,10000,100,FakeFez,0.1991
-x,"Fez noise, no correction (Fez 86)",500,10000,100,FakeFez,0.1099
-x,"Fez noise, bit-flip, if blocks",500,10000,100,FakeFez,0.0851
-x,"Fez noise, bit-flip, Toffoli",500,10000,100,FakeFez,0.0562
-x,"Fez noise, phase-flip, if blocks",500,10000,100,FakeFez,0.0404
-x,"Fez noise, phase-flip, Toffoli",500,10000,100,FakeFez,0.012
-repeat,no noise,10,10000,100,FakeFez,0.0
-repeat,"Fez noise, no correction (Fez 87)",10,10000,100,FakeFez,0.02059999999999995
-repeat,"Fez noise, no correction (Fez 86)",10,10000,100,FakeFez,0.0046000000000000485
-repeat,"Fez noise, bit-flip, if blocks",10,10000,100,FakeFez,0.051100000000000034
-repeat,"Fez noise, bit-flip, Toffoli",10,10000,100,FakeFez,0.031100000000000017
-repeat,"Fez noise, phase-flip, if blocks",10,10000,100,FakeFez,0.05049999999999999
-repeat,"Fez noise, phase-flip, Toffoli",10,10000,100,FakeFez,0.03080000000000005
-repeat,no noise,50,10000,100,FakeFez,0.0
-repeat,"Fez noise, no correction (Fez 87)",50,10000,100,FakeFez,0.0331
-repeat,"Fez noise, no correction (Fez 86)",50,10000,100,FakeFez,0.0114
-repeat,"Fez noise, bit-flip, if blocks",50,10000,100,FakeFez,0.0374
-repeat,"Fez noise, bit-flip, Toffoli",50,10000,100,FakeFez,0.0139
-repeat,"Fez noise, phase-flip, if blocks",50,10000,100,FakeFez,0.0387
-repeat,"Fez noise, phase-flip, Toffoli",50,10000,100,FakeFez,0.0117
-repeat,no noise,100,10000,100,FakeFez,0.0
-repeat,"Fez noise, no correction (Fez 87)",100,10000,100,FakeFez,0.04349999999999998
-repeat,"Fez noise, no correction (Fez 86)",100,10000,100,FakeFez,0.01639999999999997
-repeat,"Fez noise, bit-flip, if blocks",100,10000,100,FakeFez,0.05269999999999997
-repeat,"Fez noise, bit-flip, Toffoli",100,10000,100,FakeFez,0.03200000000000003
-repeat,"Fez noise, phase-flip, if blocks",100,10000,100,FakeFez,0.05279999999999996
-repeat,"Fez noise, phase-flip, Toffoli",100,10000,100,FakeFez,0.03200000000000003
-repeat,no noise,500,10000,100,FakeFez,0.0
-repeat,"Fez noise, no correction (Fez 87)",500,10000,100,FakeFez,0.148
-repeat,"Fez noise, no correction (Fez 86)",500,10000,100,FakeFez,0.0759
-repeat,"Fez noise, bit-flip, if blocks",500,10000,100,FakeFez,0.0643
-repeat,"Fez noise, bit-flip, Toffoli",500,10000,100,FakeFez,0.0341
-repeat,"Fez noise, phase-flip, if blocks",500,10000,100,FakeFez,0.0582
-repeat,"Fez noise, phase-flip, Toffoli",500,10000,100,FakeFez,0.0274
-xz,no noise,10,10000,100,FakeFez,0.0
-xz,"Fez noise, no correction (Fez 87)",10,10000,100,FakeFez,0.020100000000000007
-xz,"Fez noise, no correction (Fez 86)",10,10000,100,FakeFez,0.0043999999999999595
-xz,"Fez noise, bit-flip, if blocks",10,10000,100,FakeFez,0.049900000000000055
-xz,"Fez noise, bit-flip, Toffoli",10,10000,100,FakeFez,0.03049999999999997
-xz,"Fez noise, phase-flip, if blocks",10,10000,100,FakeFez,0.05489999999999995
-xz,"Fez noise, phase-flip, Toffoli",10,10000,100,FakeFez,0.03049999999999997
-xz,no noise,50,10000,100,FakeFez,0.0
-xz,"Fez noise, no correction (Fez 87)",50,10000,100,FakeFez,0.0295
-xz,"Fez noise, no correction (Fez 86)",50,10000,100,FakeFez,0.0092
-xz,"Fez noise, bit-flip, if blocks",50,10000,100,FakeFez,0.0397
-xz,"Fez noise, bit-flip, Toffoli",50,10000,100,FakeFez,0.0124
-xz,"Fez noise, phase-flip, if blocks",50,10000,100,FakeFez,0.0392
-xz,"Fez noise, phase-flip, Toffoli",50,10000,100,FakeFez,0.0132
-xz,no noise,100,10000,100,FakeFez,0.0
-xz,"Fez noise, no correction (Fez 87)",100,10000,100,FakeFez,0.04039999999999999
-xz,"Fez noise, no correction (Fez 86)",100,10000,100,FakeFez,0.01429999999999998
-xz,"Fez noise, bit-flip, if blocks",100,10000,100,FakeFez,0.049900000000000055
-xz,"Fez noise, bit-flip, Toffoli",100,10000,100,FakeFez,0.031100000000000017
-xz,"Fez noise, phase-flip, if blocks",100,10000,100,FakeFez,0.05259999999999998
-xz,"Fez noise, phase-flip, Toffoli",100,10000,100,FakeFez,0.03200000000000003
-xz,no noise,500,10000,100,FakeFez,0.0
-xz,"Fez noise, no correction (Fez 87)",500,10000,100,FakeFez,0.1214
-xz,"Fez noise, no correction (Fez 86)",500,10000,100,FakeFez,0.0585
-xz,"Fez noise, bit-flip, if blocks",500,10000,100,FakeFez,0.0556
-xz,"Fez noise, bit-flip, Toffoli",500,10000,100,FakeFez,0.0293
-xz,"Fez noise, phase-flip, if blocks",500,10000,100,FakeFez,0.0477
-xz,"Fez noise, phase-flip, Toffoli",500,10000,100,FakeFez,0.0244
+gate_set,circuit_type,compared_with,num_gates,shots,random_seed,noise_model,ideal_p0,ideal_p1,observed_p0,observed_p1,error_metric
+x,"phase-flip, Toffoli",no correction (Fez 86),10,10000,3,FakeFez,1.0000,0.0000,0.9879,0.0121,0.0121
+x,"phase-flip, Toffoli",no correction (Fez 88),10,10000,50,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+x,"phase-flip, Toffoli",no correction (Fez 86),10,10000,100,FakeFez,1.0000,0.0000,0.9880,0.0120,0.0120
+x,"phase-flip, Toffoli",no correction (Fez 86),50,10000,3,FakeFez,1.0000,0.0000,0.9879,0.0121,0.0121
+x,"phase-flip, Toffoli",no correction (Fez 88),50,10000,50,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+x,"phase-flip, Toffoli",no correction (Fez 86),50,10000,100,FakeFez,1.0000,0.0000,0.9880,0.0120,0.0120
+x,"phase-flip, Toffoli",no correction (Fez 86),100,10000,3,FakeFez,1.0000,0.0000,0.9879,0.0121,0.0121
+x,"phase-flip, Toffoli",no correction (Fez 88),100,10000,50,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+x,"phase-flip, Toffoli",no correction (Fez 86),100,10000,100,FakeFez,1.0000,0.0000,0.9880,0.0120,0.0120
+x,"phase-flip, Toffoli",no correction (Fez 86),500,10000,3,FakeFez,1.0000,0.0000,0.9879,0.0121,0.0121
+x,"phase-flip, Toffoli",no correction (Fez 88),500,10000,50,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+x,"phase-flip, Toffoli",no correction (Fez 86),500,10000,100,FakeFez,1.0000,0.0000,0.9880,0.0120,0.0120
+repeat,"phase-flip, Toffoli",no correction (Fez 86),10,10000,3,FakeFez,0.0000,1.0000,0.0323,0.9677,0.0323
+repeat,"phase-flip, Toffoli",no correction (Fez 88),10,10000,50,FakeFez,0.0000,1.0000,0.0356,0.9644,0.0356
+repeat,"phase-flip, Toffoli",no correction (Fez 86),10,10000,100,FakeFez,0.0000,1.0000,0.0308,0.9692,0.0308
+repeat,"phase-flip, Toffoli",no correction (Fez 86),50,10000,3,FakeFez,1.0000,0.0000,0.9854,0.0146,0.0146
+repeat,"phase-flip, Toffoli",no correction (Fez 88),50,10000,50,FakeFez,1.0000,0.0000,0.9867,0.0133,0.0133
+repeat,"phase-flip, Toffoli",no correction (Fez 86),50,10000,100,FakeFez,1.0000,0.0000,0.9883,0.0117,0.0117
+repeat,"phase-flip, Toffoli",no correction (Fez 86),100,10000,3,FakeFez,0.0000,1.0000,0.0318,0.9682,0.0318
+repeat,"phase-flip, Toffoli",no correction (Fez 88),100,10000,50,FakeFez,0.0000,1.0000,0.0362,0.9638,0.0362
+repeat,"phase-flip, Toffoli",no correction (Fez 86),100,10000,100,FakeFez,0.0000,1.0000,0.0320,0.9680,0.0320
+repeat,"phase-flip, Toffoli",no correction (Fez 86),500,10000,3,FakeFez,1.0000,0.0000,0.9710,0.0290,0.0290
+repeat,"phase-flip, Toffoli",no correction (Fez 88),500,10000,50,FakeFez,1.0000,0.0000,0.9712,0.0288,0.0288
+repeat,"phase-flip, Toffoli",no correction (Fez 86),500,10000,100,FakeFez,1.0000,0.0000,0.9726,0.0274,0.0274
+xz,"phase-flip, Toffoli",no correction (Fez 86),10,10000,3,FakeFez,1.0000,0.0000,0.9873,0.0127,0.0127
+xz,"phase-flip, Toffoli",no correction (Fez 88),10,10000,50,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+xz,"phase-flip, Toffoli",no correction (Fez 86),10,10000,100,FakeFez,0.0000,1.0000,0.0305,0.9695,0.0305
+xz,"phase-flip, Toffoli",no correction (Fez 86),50,10000,3,FakeFez,0.0000,1.0000,0.0325,0.9675,0.0325
+xz,"phase-flip, Toffoli",no correction (Fez 88),50,10000,50,FakeFez,0.0000,1.0000,0.0358,0.9642,0.0358
+xz,"phase-flip, Toffoli",no correction (Fez 86),50,10000,100,FakeFez,1.0000,0.0000,0.9868,0.0132,0.0132
+xz,"phase-flip, Toffoli",no correction (Fez 86),100,10000,3,FakeFez,0.0000,1.0000,0.0332,0.9668,0.0332
+xz,"phase-flip, Toffoli",no correction (Fez 88),100,10000,50,FakeFez,0.0000,1.0000,0.0360,0.9640,0.0360
+xz,"phase-flip, Toffoli",no correction (Fez 86),100,10000,100,FakeFez,0.0000,1.0000,0.0320,0.9680,0.0320
+xz,"phase-flip, Toffoli",no correction (Fez 86),500,10000,3,FakeFez,1.0000,0.0000,0.9792,0.0208,0.0208
+xz,"phase-flip, Toffoli",no correction (Fez 88),500,10000,50,FakeFez,0.0000,1.0000,0.0446,0.9554,0.0446
+xz,"phase-flip, Toffoli",no correction (Fez 86),500,10000,100,FakeFez,1.0000,0.0000,0.9756,0.0244,0.0244
