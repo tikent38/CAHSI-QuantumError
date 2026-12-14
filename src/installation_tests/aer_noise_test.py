@@ -1,4 +1,6 @@
 # aer_noise_test.py
+# Checks that the fake IBM backends work: runs 10 X gates on the noise simulator of IBM Fez (FakeFez), next to a
+# perfect simulator, and prints how often the noise made the result wrong. Most experiments here run this way.
 # Needs qiskit-ibm-runtime for the fake backends: pip install qiskit-ibm-runtime
 from qiskit import QuantumCircuit, transpile
 from qiskit_aer import AerSimulator

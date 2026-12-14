@@ -7,12 +7,16 @@
 #          job was ranked from (mapping_pay_off.py's lines, on mapping_hardware.py's calibrated simulator)
 #   right  each mapping at the job's number of gates: the simulator's error (hollow dot) and the machine's (filled dot,
 #          with one standard deviation of shot noise), joined by a line in the mapping's line style
+#
+# The file is in three parts, each under a banner: 1. running the experiment (rebuilt_simulator, then
+# mapping_pay_off.py's curves), 2. working out the results (machine_errors), 3. writing the results (the report and the
+# plots). run(), at the bottom, does them in order.
 import os
 
 # The code the mapping scripts share, mapping_pay_off.py's match-ups, lines and plot panels, and mapping_hardware.py's
 # job files and calibrated simulator
 from mapping_common import CSV_DIR, IMAGE_DIR, OPTION_COLORS, OPTIONS, REPORT_DIR, log_limits, mapping_text, states_text
-from mapping_pay_off import (KINDS, MATCHUPS, check_compare, curves, error_panel, gate_counts, in_matchups,
+from mapping_pay_off import (KINDS, MATCHUPS, check_compare, curves, error_panel, gate_count_range, in_matchups,
                              matchup_legend, matchup_lines, state_plots, top_of, write_curves)
 from mapping_hardware import (calibrated_simulator, gates_text, job_paths, plan_lists, read_calibration, saved_job,
                               working_edges)
@@ -23,7 +27,9 @@ DODGE = 0.25            # on the right of a panel, how far apart an option's 1st
 STRIP_LABELS = ("no corr.", "bit-flip", "phase-flip")   # the options, under the right of each panel
 
 
-# ---- The job and its simulator ----
+# ==== 1. Running the experiment =======================================================================================
+# The job's saved results, and the simulator's errors at every number of gates, rebuilt from the job's
+# calibration file. Nothing here connects to IBM
 
 def load_job(paths):
     # The job's plan and runs, with the machine's results. paths: mapping_hardware.py's job_paths
@@ -48,14 +54,14 @@ def rebuilt_simulator(plan, csv_dir):
     return calibrated_simulator(numbers, cz, lengths, qubits, working_edges(cz, qubits))
 
 
-def check_simulator(by_state, runs, ns, num_gates, calibration_file):
+def check_simulator(by_state, runs, gate_counts, num_gates, calibration_file):
     # Each mapping's error here at the job's number of gates must be the one the job predicted for the circuit that ran
     # (for the first ibm_fez job they agree to 1e-8; with the connections wrong, one circuit was off by 0.9)
-    i, off = ns.index(num_gates), {}
-    for r in runs:
-        key = (r["option"], tuple(r["mapping"]))
-        if key in by_state[r["start"]]:   # (the head-to-head runs aren't in the match-ups)
-            off[key + (r["start"],)] = abs(by_state[r["start"]][key][i] - r["predicted"])
+    at, off = gate_counts.index(num_gates), {}
+    for run in runs:
+        key = (run["option"], tuple(run["mapping"]))
+        if key in by_state[run["start"]]:   # (the head-to-head runs aren't in the match-ups)
+            off[key + (run["start"],)] = abs(by_state[run["start"]][key][at] - run["predicted"])
     worst = max(off, key=off.get)
     if off[worst] > 1e-6:
         option, mapping, bit = worst
@@ -66,15 +72,20 @@ def check_simulator(by_state, runs, ns, num_gates, calibration_file):
     print(f"Checked against the job's predictions at {num_gates} gates: largest difference {off[worst]:.1e}")
 
 
+# ==== 2. Working out the results ======================================================================================
+# What the machine measured, by starting state and mapping
+
 def machine_errors(runs):
     # What the machine measured: {start: {(option, mapping): (error, its standard deviation from shot noise)}}
     out = {}
-    for r in runs:
-        out.setdefault(r["start"], {})[r["option"], tuple(r["mapping"])] = (r["error"], r["error_sd"])
+    for run in runs:
+        out.setdefault(run["start"], {})[run["option"], tuple(run["mapping"])] = (run["error"], run["error_sd"])
     return out
 
 
-# ---- The report and the plots ----
+# ==== 3. Writing the results ==========================================================================================
+# A short report, and a plot for each starting state. run() writes the curves' CSV file with mapping_pay_off.py's
+# write_curves
 
 def report(plan, max_gates, image_paths, main_report):
     # A short Markdown page with the plots. image_paths: {start: that plot's path from the report's folder};
@@ -87,54 +98,74 @@ def report(plan, max_gates, image_paths, main_report):
            f"in [{os.path.basename(main_report)}]({main_report}).", "",
            f"- **Lines:** the error the noise simulator predicts at every number of gates from 0 to {max_gates}, with "
            f"the noise of the calibration file the job was ranked from (taken {plan['calibration_taken']}).",
-           f"- **Right of each panel, at {num_gates} gates:** each mapping's predicted error (hollow dot) and the error "
-           f"{machine} measured (filled dot, with one standard deviation of shot noise), joined by a line in the "
+           f"- **Right of each panel, at {num_gates} gates:** each mapping's predicted error (hollow dot) and the "
+           f"error {machine} measured (filled dot, with one standard deviation of shot noise), joined by a line in the "
            "mapping's line style. Each option's dots go 1st, 2nd, 3rd on its list from left to right.",
-           f"- {machine} ran at {num_gates} gates only, so it gives one point per mapping, not a line, and there are no "
-           "pay-off points from it.", ""]
+           f"- {machine} ran at {num_gates} gates only, so it gives one point per mapping, not a line, and there are "
+           "no pay-off points from it.", ""]
     for bit, path in image_paths.items():
         out += [f"![the match-ups on {machine}, starting in |{bit}>]({path})", ""]
     return "\n".join(out)
 
 
-def plot(plan, compared, found, measured, ns, bit, limits, path):
+def plot_limits(by_state, measured, start_states, mappings):
+    # One log scale for both plots, so they can be compared: it fits every simulator error, and every error the
+    # machine measured, ±1 sd. The top may go a little past 1, so an error near 1 isn't drawn on the frame
+    every = [value for state_curves in by_state.values() for curve in state_curves.values() for value in curve]
+    for bit in start_states:
+        for key in mappings:
+            error, sd = measured[bit][key]
+            every += [error - sd, error + sd]
+    return log_limits(every, top=None)
+
+
+def draw_matchup(ax, strip, compared, plain_list, code_list, state_curves, measured, gate_counts, num_gates):
+    # One match-up's mappings. On ax, each one's line of simulator errors, with a hollow dot at the job's number of
+    # gates; on strip, that hollow dot again, joined to the error the machine measured there (filled dot, ±1 sd), each
+    # option's mappings side by side around the option's place
+    at = gate_counts.index(num_gates)
+    for name, place, count, mapping, line_style in matchup_lines(compared, plain_list, code_list):
+        color, errors = OPTION_COLORS[name], state_curves[name, mapping]
+        error, sd = measured[name, mapping]
+        label = f"{mapping_text(mapping)} ({errors[at]:.3f} → {error:.3f})"
+        ax.plot(gate_counts, errors, line_style, color=color, lw=2, label=label)
+        ax.plot(num_gates, errors[at], "o", ms=6, mfc="white", mec=color, mew=1.4, zorder=4)
+        spot = OPTIONS.index(name) + (place - (count - 1) / 2) * DODGE
+        strip.plot([spot, spot], [errors[at], error], line_style, color=color, lw=1.4, zorder=2)
+        strip.plot(spot, errors[at], "o", ms=6, mfc="white", mec=color, mew=1.4, zorder=3)
+        strip.errorbar(spot, error, yerr=sd, fmt="o", ms=6.5, color=color, mec="white", mew=0.8, elinewidth=1,
+                       capsize=2, zorder=4)
+    strip.set_xlim(-0.5, len(OPTIONS) - 0.5)
+    strip.set_xticks(range(len(OPTIONS)), STRIP_LABELS, fontsize=8)
+    strip.tick_params(labelleft=False)
+    strip.set_title(f"at {num_gates} gates", color=INK, fontsize=10, loc="left")
+    style(strip, grid_axis="y")
+
+
+def plot(plan, compared, state_curves, measured, gate_counts, bit, limits, path):
     # One panel per match-up, starting in |bit>: the simulator's error against the number of gates for each mapping in
-    # it, and beside that, each mapping at the job's number of gates on the simulator and on the machine. found:
+    # it, and beside that, each mapping at the job's number of gates on the simulator and on the machine. state_curves:
     # {(option, mapping): errors} from |bit>; measured: {(option, mapping): (error, sd)} from |bit>. Each option keeps
     # its color, and its 1st, 2nd, ... mapping in the match-up gets mapping_pay_off.py's line styles
     from matplotlib.lines import Line2D
     plt = pyplot()
     machine, num_gates = plan["backend"], plan["num_gates"]
-    at = ns.index(num_gates)
     fig = plt.figure(figsize=(16, 12.5))
     cells = fig.add_gridspec(2, 2)
     first = None
-    for n, (matchup, plain_list, code_list) in enumerate(MATCHUPS):
-        row, column = divmod(n, 2)
+    for panel, (matchup, plain_list, code_list) in enumerate(MATCHUPS):
+        # The panel's two parts: the lines (ax), and the job's number of gates (strip)
+        row, column = divmod(panel, 2)
         parts = cells[row, column].subgridspec(1, 2, width_ratios=PANEL_WIDTHS, wspace=0.05)
         ax = fig.add_subplot(parts[0], sharex=first, sharey=first)
         strip = fig.add_subplot(parts[1], sharey=ax)
         first = first or ax
-        for name, i, count, mapping, ls in matchup_lines(compared, plain_list, code_list):
-            color, errors = OPTION_COLORS[name], found[name, mapping]
-            error, sd = measured[name, mapping]
-            label = f"{mapping_text(mapping)} ({errors[at]:.3f} → {error:.3f})"
-            ax.plot(ns, errors, ls, color=color, lw=2, label=label)
-            ax.plot(num_gates, errors[at], "o", ms=6, mfc="white", mec=color, mew=1.4, zorder=4)
-            spot = OPTIONS.index(name) + (i - (count - 1) / 2) * DODGE
-            strip.plot([spot, spot], [errors[at], error], ls, color=color, lw=1.4, zorder=2)
-            strip.plot(spot, errors[at], "o", ms=6, mfc="white", mec=color, mew=1.4, zorder=3)
-            strip.errorbar(spot, error, yerr=sd, fmt="o", ms=6.5, color=color, mec="white", mew=0.8, elinewidth=1,
-                           capsize=2, zorder=4)
-        strip.set_xlim(-0.5, len(OPTIONS) - 0.5)
-        strip.set_xticks(range(len(OPTIONS)), STRIP_LABELS, fontsize=8)
-        strip.tick_params(labelleft=False)
-        strip.set_title(f"at {num_gates} gates", color=INK, fontsize=10, loc="left")
-        style(strip, grid_axis="y")
+        draw_matchup(ax, strip, compared, plain_list, code_list, state_curves, measured, gate_counts, num_gates)
         # The panel's legend is centred under both its parts
         left, right = ax.get_position(), strip.get_position()
         legend_title = f"mapping (error at {num_gates} gates from |{bit}>: simulator → {machine})"
-        error_panel(ax, matchup, ns, limits, legend_title, row, column, legend_x=(right.x1 - left.x0) / 2 / left.width)
+        legend_x = (right.x1 - left.x0) / 2 / left.width
+        error_panel(ax, matchup, gate_counts, limits, legend_title, row, column, legend_x=legend_x)
 
     title = (f"{machine}, {gates_text(plan['gate_set'], num_gates)}, starting in |{bit}>: the best and worst mappings "
              f"of each option, simulator against machine\n(lines and hollow dots: the noise simulator, with the "
@@ -150,17 +181,21 @@ def plot(plan, compared, found, measured, ns, bit, limits, path):
     plt.close(fig)
 
 
-# ---- Running ----
+# ==== Start to finish =================================================================================================
+# run() does parts 1, 2 and 3 in order
 
 def run(gate_set="y", num_gates=200, backend_name="ibm_fez", max_gates=None, csv_dir=CSV_DIR, image_dir=IMAGE_DIR,
         report_dir=REPORT_DIR):
     # gate_set, num_gates and backend_name pick the job, as mapping_hardware.py names its files. max_gates: where the
     # simulator's lines end (twice num_gates if None)
+
+    # 1. The job's saved results, and the simulator's errors at every number of gates, rebuilt from the job's
+    # calibration file and checked against the job's predictions
     paths = job_paths(backend_name, gate_set, num_gates, csv_dir, image_dir, report_dir)
     plan, runs = load_job(paths)
     max_gates = max_gates or 2 * num_gates
-    ns, step = gate_counts(gate_set, max_gates)
-    if num_gates not in ns:
+    gate_counts, step = gate_count_range(gate_set, max_gates)
+    if num_gates not in gate_counts:
         raise ValueError(f"the lines go from 0 to {max_gates} gates in steps of {step}, so they miss the job's "
                          f"{num_gates}")
     check_compare(plan["compare"], plan["top"])
@@ -171,25 +206,21 @@ def run(gate_set="y", num_gates=200, backend_name="ibm_fez", max_gates=None, csv
     backend, sim, readout = rebuilt_simulator(plan, csv_dir)
     print(f"Job {plan['job_id']}: the simulator's errors of the {len(mappings)} mappings in the match-ups at 0 to "
           f"{max_gates} gates in steps of {step}, starting in {states_text(start_states)}")
-    by_state = curves(mappings, gate_set, start_states, plan["seed"], ns, backend, sim, readout)
-    check_simulator(by_state, runs, ns, num_gates, plan["calibration_file"])
+    by_state = curves(mappings, gate_set, start_states, plan["seed"], gate_counts, backend, sim, readout)
+    check_simulator(by_state, runs, gate_counts, num_gates, plan["calibration_file"])
+
+    # 2. What the machine measured, by starting state and mapping
     measured = machine_errors(runs)
 
+    # 3. The curves' CSV file, a short report, and a plot for each starting state
     name = f"mapping_hardware_pay_off_{backend_name}_{gate_set}_{num_gates}"
     images, links = state_plots(name, start_states, image_dir, report_dir)
-    write_curves(os.path.join(csv_dir, f"{name}_curves.csv"), by_state, ns)
+    write_curves(os.path.join(csv_dir, f"{name}_curves.csv"), by_state, gate_counts)
     write_text(os.path.join(report_dir, f"{name}.md"),
                report(plan, max_gates, links, os.path.relpath(paths["report"], report_dir)))
-    # Both plots share one scale, so they can be compared
-    every = [e for mine in by_state.values() for errors in mine.values() for e in errors]
-    for bit in start_states:
-        for key in mappings:
-            error, sd = measured[bit][key]
-            every += [error - sd, error + sd]
-    # (the top may go a little past 1, so an error near 1 isn't drawn on the frame)
-    limits = log_limits(every, top=None)
+    limits = plot_limits(by_state, measured, start_states, mappings)
     for bit, path in images.items():
-        plot(plan, compared, by_state[bit], measured[bit], ns, bit, limits, path)
+        plot(plan, compared, by_state[bit], measured[bit], gate_counts, bit, limits, path)
 
 
 if __name__ == "__main__":

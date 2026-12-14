@@ -10,6 +10,9 @@
 #   logs/             what each job printed, including every number of gates as it goes
 #   jobs/             each job's own CSV files
 # Change the experiment in the settings block at the bottom of the file
+#
+# The file is in three parts, each under a banner: 1. running the experiment (one process per job), 2. working out the
+# results (inside each job), 3. writing the results (merge). run_all(), at the bottom, does them in order.
 import os
 import subprocess
 import sys
@@ -25,6 +28,10 @@ from pay_off import CODES, experiments
 from pay_off_common import HERE, backend_folder, run
 from output_tools import read_csv, write_csv   # in src/output_tools, which importing pay_off_common puts on the path
 
+
+# ==== 1. Running the experiment =======================================================================================
+# One process per backend and gate set, each running pay_off_common.py's run() the way pay_off.py runs it,
+# JOBS_AT_ONCE at a time
 
 def job_folder(out_dir, gate_set):
     # Where one gate set's jobs write their CSV files. run() adds a folder for the backend (see backend_folder)
@@ -56,6 +63,13 @@ def start_job(backend, gate_set, out_dir, max_gates, shots, seed, pick):
     return backend, gate_set, done.returncode, time.time() - start
 
 
+# ==== 2. Working out the results ======================================================================================
+# Done inside each job, by pay_off_common.py
+
+
+# ==== 3. Writing the results ==========================================================================================
+# Each job writes its own CSV files and plots. merge joins one backend's finished jobs into one pair of CSV files
+
 def merge(backend, gate_sets, out_dir, pick):
     # Joins the finished jobs of one backend into csvs/<backend>/pay_off.csv and pay_off_points.csv
     for name in ("pay_off.csv", "pay_off_points.csv"):
@@ -68,13 +82,18 @@ def merge(backend, gate_sets, out_dir, pick):
                       list(rows[0]), [list(row.values()) for row in rows])
 
 
+# ==== Start to finish =================================================================================================
+# run_all() runs every job, and merges each backend's results as its jobs finish
+
 def run_all(backends, gate_sets, jobs_at_once, out_dir, max_gates, shots, seed, pick):
     # Every backend with every gate set, jobs_at_once at a time, in the order given. Returns the jobs that failed
-    jobs = [(b, g) for b in backends for g in gate_sets if not job_finished(out_dir, b, g, pick)]
+    jobs = [(backend, gate_set) for backend in backends for gate_set in gate_sets
+            if not job_finished(out_dir, backend, gate_set, pick)]
     print(f"{len(jobs)} jobs to run, {jobs_at_once} at a time, in {out_dir}", flush=True)
     failed = []
     with ThreadPoolExecutor(jobs_at_once) as pool:
-        running = [pool.submit(start_job, b, g, out_dir, max_gates, shots, seed, pick) for b, g in jobs]
+        running = [pool.submit(start_job, backend, gate_set, out_dir, max_gates, shots, seed, pick)
+                   for backend, gate_set in jobs]
         for count, finished in enumerate(as_completed(running), 1):
             backend, gate_set, code, seconds = finished.result()
             print(f"[{count}/{len(jobs)}] {backend} {gate_set}: {'done' if code == 0 else f'FAILED (exit {code})'} "

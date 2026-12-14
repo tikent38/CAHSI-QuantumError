@@ -1,4 +1,6 @@
 # aer_test.py
+# Checks that Qiskit Aer, the simulator every experiment here runs on, is installed: runs a circuit that puts one qubit
+# in an equal superposition 1,000 times, so about half the counts should be 0 and half 1
 from qiskit import QuantumCircuit
 from qiskit_aer import AerSimulator
 

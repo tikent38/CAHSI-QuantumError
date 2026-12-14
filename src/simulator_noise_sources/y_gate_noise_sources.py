@@ -1,13 +1,16 @@
 # y_gate_noise_sources.py
 # Runs NUM_GATES Y gates on every qubit of the Fez noise simulator and splits each qubit's error into its noise
 # sources (readout, gate, T1, T2), each run on its own and then all together.
+#
+# The file is in three parts, each under a banner: 1. running the experiment (measure_errors), 2. working out the
+# results (best_qubits), 3. writing the results (printing, the CSV files and the plots). run(), at the bottom, does them
+# in order.
 import math
 import os
 import random
 import sys
 
 from qiskit import transpile
-from qiskit.quantum_info import average_gate_fidelity
 from qiskit_aer import AerSimulator
 from qiskit_aer.noise import (NoiseModel, ReadoutError, amplitude_damping_error, depolarizing_error,
                               phase_damping_error, thermal_relaxation_error)
@@ -17,7 +20,7 @@ from qiskit_ibm_runtime.fake_provider import FakeFez
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "noisy"))
 sys.path.insert(0, os.path.join(HERE, "..", "output_tools"))
-from fez_common import FEZ_BASIS_GATES, prob_one, y_circuit
+from fez_common import FEZ_BASIS_GATES, leftover_depolarizing, prob_one, standard_error, y_circuit
 from output_tools import (COLORS, INK, MUTED, label_above, print_table_header, pyplot, qubit_axis, save_plot, style,
                           write_csv)
 
@@ -29,6 +32,13 @@ IMAGE_DIR = os.path.join(HERE, "images", "y_gate_noise_sources")
 # no time and has no error: X is the only gate in these circuits that picks up noise
 NOISY_GATE = "x"
 
+SOURCE_COLORS = {"all": COLORS[0], "readout": COLORS[1], "gate": COLORS[2], "t1": COLORS[4], "t2": COLORS[6]}
+BEST_COLOR = COLORS[3]   # the qubits with the least error
+NUM_BEST = 5             # how many of the lowest-error qubits to list and highlight in the plots
+
+
+# ==== 1. Running the experiment =======================================================================================
+# The Y gate circuit on every Fez qubit, run once with each noise source on its own and once with all of them
 
 # ---- One noise model per noise source ----
 # Each function returns a noise model with only that one source turned on, for every qubit in `qubits`. Running the
@@ -90,30 +100,8 @@ SOURCES = {
     "t2": ("T2 (dephasing)", t2_noise),
 }
 
-SOURCE_COLORS = {"all": COLORS[0], "readout": COLORS[1], "gate": COLORS[2], "t1": COLORS[4], "t2": COLORS[6]}
-BEST_COLOR = COLORS[3]   # the qubits with the least error
-NUM_BEST = 5             # how many of the lowest-error qubits to list and highlight in the plots
 
-
-# ---- Running the circuits ----
-
-def measure_errors(backend, qubits, fez_circuits, ideal_p1, shots, seed):
-    # Runs the circuits once per noise source, with only that source turned on. Returns one row per qubit: P(1),
-    # error from the no-noise result and shot noise for every source, and the qubit's listed numbers
-    rng = random.Random(seed)
-    rows = [dict(qubit=q, p1={}, error={}, shot={}, props=qubit_properties(backend.target, q)) for q in qubits]
-    for key, (_, build_noise) in SOURCES.items():
-        # Every qubit's circuit goes to the simulator in one call. Each source gets its own seed from rng, so the
-        # sources don't all see the same random numbers
-        sim = AerSimulator(noise_model=build_noise(backend, qubits))
-        counts = sim.run(fez_circuits, shots=shots, seed_simulator=rng.randrange(2**31)).result().get_counts()
-        for row, c in zip(rows, counts):
-            p1 = prob_one(c)[0] / shots
-            row["p1"][key], row["error"][key], row["shot"][key] = p1, abs(p1 - ideal_p1), shot_noise(p1, shots)
-    return rows
-
-
-# ---- Fez's listed numbers for one qubit ----
+# ---- How strong each noise source is, from Fez's listed numbers ----
 
 def gate_time(target, qubit):
     # How long one X gate takes on this qubit, in seconds. T1 and T2 noise grows with the time a gate takes
@@ -153,15 +141,11 @@ def t2_dephasing_param(target, qubit):
 
 def depolarizing_param(target, qubit):
     # The part of Fez's listed X gate error that T1 and T2 don't explain, as a depolarizing parameter. Fez's listed
-    # error is measured on the hardware and includes T1/T2, so Aer only adds depolarizing noise for what is left over.
-    # This is the same formula Aer uses (qiskit_aer.noise.device.models._device_depolarizing_error)
-    listed = target[NOISY_GATE][(qubit,)].error
+    # error is measured on the hardware and includes T1/T2, so Aer only adds depolarizing noise for what is left over
+    # (see leftover_depolarizing in fez_common.py, which uses the same formula as Aer)
     t1, t2 = t1_t2(target, qubit)
-    relax_fid = average_gate_fidelity(thermal_relaxation_error(t1, t2, gate_time(target, qubit)))
-    if listed <= 1 - relax_fid:
-        return 0.0
-    dim = 2
-    return dim * (listed - (1 - relax_fid)) / (dim * relax_fid - 1)
+    return leftover_depolarizing(target[NOISY_GATE][(qubit,)].error,
+                                 thermal_relaxation_error(t1, t2, gate_time(target, qubit)))
 
 
 def qubit_properties(target, qubit):
@@ -170,24 +154,62 @@ def qubit_properties(target, qubit):
     props = target.qubit_properties[qubit]
     return dict(readout_error=target["measure"][(qubit,)].error, x_gate_error=target[NOISY_GATE][(qubit,)].error,
                 x_gate_time_ns=gate_time(target, qubit) * 1e9, t1_us=props.t1 * 1e6, t2_us=props.t2 * 1e6,
-                t1_decay_per_gate=t1_decay_chance(target, qubit), t2_dephasing_per_gate=t2_dephasing_param(target, qubit),
+                t1_decay_per_gate=t1_decay_chance(target, qubit),
+                t2_dephasing_per_gate=t2_dephasing_param(target, qubit),
                 depolarizing_per_gate=depolarizing_param(target, qubit))
 
 
-# ---- Other helpers ----
+# ---- The circuits, and running them ----
+
+def y_circuits(backend, qubits, num_gates, start_bit, seed):
+    # The circuit (|start_bit>, then num_gates Y gates, then a measurement), and the same circuit placed on each Fez
+    # qubit in turn. optimization_level=0 keeps every Y gate: otherwise the transpiler would cancel them in pairs
+    qc = y_circuit(start_bit, num_gates)
+    qc.measure_all()
+    return qc, [transpile(qc, backend, initial_layout=[q], optimization_level=0, seed_transpiler=seed) for q in qubits]
+
+
+def no_noise_p1(qc, shots, seed):
+    # P(1) on a simulator with no noise at all: what would be measured without noise
+    return prob_one(AerSimulator().run(qc, shots=shots, seed_simulator=seed).result().get_counts())[0] / shots
+
+
+def measure_errors(backend, qubits, fez_circuits, ideal_p1, shots, seed):
+    # Runs the circuits once per noise source, with only that source turned on. Returns one row per qubit: P(1),
+    # error from the no-noise result and shot noise for every source, and the qubit's listed numbers
+    rng = random.Random(seed)
+    rows = [dict(qubit=q, p1={}, error={}, shot={}, props=qubit_properties(backend.target, q)) for q in qubits]
+    for key, (_, build_noise) in SOURCES.items():
+        # Every qubit's circuit goes to the simulator in one call. Each source gets its own seed from rng, so the
+        # sources don't all see the same random numbers
+        sim = AerSimulator(noise_model=build_noise(backend, qubits))
+        counts = sim.run(fez_circuits, shots=shots, seed_simulator=rng.randrange(2**31)).result().get_counts()
+        for row, qubit_counts in zip(rows, counts):
+            p1 = prob_one(qubit_counts)[0] / shots
+            # Shot noise isn't a noise source on the qubit: P(1) is estimated from a limited number of shots, so it is
+            # only known to within about this much. Differences between qubits smaller than this are just luck
+            row["p1"][key], row["error"][key], row["shot"][key] = p1, abs(p1 - ideal_p1), standard_error(p1, shots)
+    return rows
+
+
+# ==== 2. Working out the results ======================================================================================
+# The qubits with the least error. The means each table and plot shows are worked out where they are shown
 
 def best_qubits(rows):
     # The NUM_BEST qubits with the least error, all sources together. The same qubits are highlighted in every plot
     return {row["qubit"] for row in sorted(rows, key=lambda row: row["error"]["all"])[:NUM_BEST]}
 
 
-def shot_noise(p1, shots):
-    # Not a noise source on the qubit: P(1) is estimated from a limited number of shots, so it is only known to
-    # within about this much (one standard error). Differences between qubits smaller than this are just luck
-    return math.sqrt(p1 * (1 - p1) / shots)
+# ==== 3. Writing the results ==========================================================================================
+# The printed summary, the CSV files and the plots
 
+def print_setup(num_gates, start_bit, qubits, shots, fez_circuits, ideal_p1):
+    # What runs, before the results
+    print(f"{num_gates} Y gates starting in |{start_bit}>, on {len(qubits)} Fez qubits, {shots} shots each")
+    print(f"Fez gates per qubit: {dict(fez_circuits[0].count_ops())}")
+    print(f"No noise:   P(1) = {ideal_p1:.4f}")
+    print("Each noise source is run on its own, then all together. error = |P(1) - P(1) with no noise|\n")
 
-# ---- Printing, CSV files and plots ----
 
 def print_summary(rows, ideal_p1):
     # Every qubit's error from each source, the mean error per source, and the best and worst qubits
@@ -232,13 +254,13 @@ def write_properties_csv(rows, path):
     write_csv(path, ["qubit"] + fields, [[row["qubit"]] + [row["props"][field] for field in fields] for row in rows])
 
 
-def plot(rows, num_gates, start_bit, shots, path):
-    # Top: each qubit's error from the no-noise result, all sources together. Bottom: Fez's listed noise for each qubit
+def plot(rows, best, num_gates, start_bit, shots, path):
+    # Top: each qubit's error from the no-noise result, all sources together. Bottom: Fez's listed noise for each qubit.
+    # best: the qubits with the least error (best_qubits), highlighted
     plt = pyplot()
     from matplotlib.patches import Patch
 
     qubits = [row["qubit"] for row in rows]
-    best = best_qubits(rows)
     best_rows = [row for row in rows if row["qubit"] in best]
 
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(16, 8), sharex=True, gridspec_kw=dict(height_ratios=[3, 2]))
@@ -279,15 +301,14 @@ def plot(rows, num_gates, start_bit, shots, path):
     save_plot(fig, path)
 
 
-def plot_sources(rows, num_gates, start_bit, shots, path):
+def plot_sources(rows, best, num_gates, start_bit, shots, path):
     # One panel per noise source: each qubit's error with only that source turned on (the top panel has them all).
     # Each panel has its own y scale, so small sources are still readable: compare them using the means in the titles.
-    # The qubits with the least error (all sources together) are highlighted in every panel
+    # The qubits with the least error (best, all sources together) are highlighted in every panel
     plt = pyplot()
     from matplotlib.patches import Patch
 
     qubits = [row["qubit"] for row in rows]
-    best = best_qubits(rows)
 
     fig, axes = plt.subplots(len(SOURCES), 1, figsize=(16, 3 * len(SOURCES)), sharex=True)
     for ax, (key, (label, _)) in zip(axes, SOURCES.items()):
@@ -302,8 +323,8 @@ def plot_sources(rows, num_gates, start_bit, shots, path):
         ax.set_ylabel("error", color=MUTED)
         ax.set_ylim(bottom=0)
         style(ax)
-    axes[0].legend(handles=[Patch(color=BEST_COLOR, label=f"{NUM_BEST} qubits with the least error, all sources together")],
-                   frameon=False, fontsize=9, loc="upper left")
+    legend_patch = Patch(color=BEST_COLOR, label=f"{NUM_BEST} qubits with the least error, all sources together")
+    axes[0].legend(handles=[legend_patch], frameon=False, fontsize=9, loc="upper left")
     fig.suptitle(f"{num_gates} Y gates starting in |{start_bit}>: error from each noise source on its own "
                  f"({shots} shots each, black lines = ± shot noise, each panel has its own y scale)", color=INK)
     qubit_axis(axes[-1], qubits)
@@ -328,40 +349,36 @@ def plot_coherence(rows, path):
     save_plot(fig, path)
 
 
+# ==== Start to finish =================================================================================================
+# run() does parts 1, 2 and 3 in order
+
 def run(num_gates, shots=1000, seed=3, start_bit=0, qubits=None, csv_file=None, properties_csv_file=None,
         plot_file=None, sources_plot_file=None, coherence_plot_file=None):
+    # Runs num_gates Y gates on every qubit in qubits (None = all of Fez's), once per noise source, and prints how much
+    # error each source causes. Each *_file that is given is written
     backend = FakeFez()
-    ideal_sim = AerSimulator()   # no noise at all: gives what would be measured without noise
     if qubits is None:
         qubits = list(range(backend.num_qubits))
 
-    # Prepare |start_bit>, then num_gates Y gates, then measure
-    qc = y_circuit(start_bit, num_gates)
-    qc.measure_all()
-
-    # The same circuit placed on each Fez qubit in turn. optimization_level=0 keeps every Y gate: otherwise the
-    # transpiler would cancel them in pairs
-    fez_circuits = [transpile(qc, backend, initial_layout=[q], optimization_level=0, seed_transpiler=seed)
-                    for q in qubits]
-
-    ideal_p1 = prob_one(ideal_sim.run(qc, shots=shots, seed_simulator=seed).result().get_counts())[0] / shots
-
-    print(f"{num_gates} Y gates starting in |{start_bit}>, on {len(qubits)} Fez qubits, {shots} shots each")
-    print(f"Fez gates per qubit: {dict(fez_circuits[0].count_ops())}")
-    print(f"No noise:   P(1) = {ideal_p1:.4f}")
-    print("Each noise source is run on its own, then all together. error = |P(1) - P(1) with no noise|\n")
-
+    # 1. The circuit on every qubit: with no noise, then with each noise source on its own
+    qc, fez_circuits = y_circuits(backend, qubits, num_gates, start_bit, seed)
+    ideal_p1 = no_noise_p1(qc, shots, seed)
+    print_setup(num_gates, start_bit, qubits, shots, fez_circuits, ideal_p1)
     rows = measure_errors(backend, qubits, fez_circuits, ideal_p1, shots, seed)
-    print_summary(rows, ideal_p1)
 
+    # 2. The qubits with the least error, highlighted in the plots
+    best = best_qubits(rows)
+
+    # 3. The summary, the CSV files and the plots
+    print_summary(rows, ideal_p1)
     if csv_file:
         write_results_csv(rows, num_gates, start_bit, shots, ideal_p1, csv_file)
     if properties_csv_file:
         write_properties_csv(rows, properties_csv_file)
     if plot_file:
-        plot(rows, num_gates, start_bit, shots, plot_file)
+        plot(rows, best, num_gates, start_bit, shots, plot_file)
     if sources_plot_file:
-        plot_sources(rows, num_gates, start_bit, shots, sources_plot_file)
+        plot_sources(rows, best, num_gates, start_bit, shots, sources_plot_file)
     if coherence_plot_file:
         plot_coherence(rows, coherence_plot_file)
 

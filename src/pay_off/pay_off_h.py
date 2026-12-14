@@ -7,8 +7,9 @@
 # correction IN_A_ROW times in a row (the same rule as pay_off.py), for every gate set in GATE_SETS_TO_RUN between the
 # H gates.
 # Runs compare_backends.py on each backend in BACKENDS_TO_RUN, and plots the errors and writes them to CSV files in a
-# folder for each backend, the same folders as pay_off.py. The counting, printing, plots and CSV files are in
-# pay_off_common.py, shared with pay_off.py. Change the experiment in the settings block at the bottom
+# folder for each backend, the same folders as pay_off.py. This file only says which experiments to run (and makes
+# their circuits): pay_off_common.py, shared with pay_off.py, runs them, works out the pay-off points and writes the
+# results. Change the experiment in the settings block at the bottom
 from functools import partial
 
 from pay_off_common import CSV_DIR, GATE_SETS, IMAGE_DIR, Experiment, gate_set_label, run_backends
@@ -46,7 +47,8 @@ def h_circuit(num_gates, k, base, seed):
 
 
 def check_settings(gate_sets, k_values):
-    bad = [g for g in gate_sets if g not in PAULI_SETS]
+    # Stops with an error if a gate set can't go between the H gates, or a k isn't a whole number of at least 1
+    bad = [gate_set for gate_set in gate_sets if gate_set not in PAULI_SETS]
     if bad:
         raise ValueError(f"gate set(s) {bad} can't go between the H gates; use any of {PAULI_SETS} (with other gates, "
                          "e.g. S and T, the qubit can end in a superposition, where noise is hard to see)")

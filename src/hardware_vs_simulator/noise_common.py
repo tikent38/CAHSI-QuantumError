@@ -33,17 +33,16 @@ DEFAULT_CALIBRATION_FILE = os.path.join(CSV_DIR, "ibm_fez_calibrations_2026-10-2
 FAIL_COLOR = COLORS[7]   # points that don't agree or are far off
 
 
+# ==== 1. Running the experiment =======================================================================================
+# The Y gate circuit, and the numbers in a real calibration file
+
 # ---- The Y gate circuit ----
 
-def fez_ops(num_gates, start_bit):
-    # The Y gate circuit written in Fez's gates (each Y becomes RZ(pi) + X). optimization_level=0 keeps every gate
+def y_circuit_in_fez_gates(num_gates, start_bit):
+    # The Y gate circuit written in Fez's gates (each Y becomes RZ(pi) + X). optimization_level=0 keeps every gate.
+    # What it reads with no noise is fez_common.py's ideal_result
     fez = transpile(y_circuit(start_bit, num_gates), basis_gates=["rz", "sx", "x"], optimization_level=0)
     return [inst.operation for inst in fez.data]
-
-
-def ideal_result(num_gates, start_bit):
-    # What the Y gate circuit reads with no noise: each Y flips the qubit
-    return (start_bit + num_gates) % 2
 
 
 # ---- Reading the calibration file ----
@@ -57,7 +56,7 @@ def pair_values(text):
     # The calibration file lists per-connection values like "1:0.0093;0:0.0113" (neighbour:value)
     if not text:
         return {}
-    return {int(n): float(v) for n, v in (item.split(":") for item in text.split(";")) if v}
+    return {int(neighbour): float(value) for neighbour, value in (item.split(":") for item in text.split(";")) if value}
 
 
 def load_calibration(path, qubits):
@@ -80,7 +79,8 @@ def load_calibration(path, qubits):
     return real, cz
 
 
-# ---- Comparing ----
+# ==== 2. Working out the results ======================================================================================
+# Comparing the simulator's numbers with the real machine's
 
 def ratio(real, sim):
     # real / simulator, or None if either is missing or the simulator's is 0

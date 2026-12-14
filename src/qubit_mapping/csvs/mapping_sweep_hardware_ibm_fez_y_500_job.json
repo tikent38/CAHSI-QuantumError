@@ -1,0 +1,536 @@
+{
+  "job_id": "dc0u76uq4uuc73a379ug",
+  "backend": "ibm_fez",
+  "submitted": "2026-11-21T18:31:55+00:00",
+  "gate_set": "y",
+  "num_gates": 500,
+  "start_states": [
+    0,
+    1
+  ],
+  "shots": 4000,
+  "seed": 3,
+  "sweep": "mapping_sweep_y_500.csv",
+  "calibration_file": "ibm_fez_calibrations_2026-11-21T02_37_28Z.csv",
+  "calibration_taken": "2026-11-21 02:37 UTC",
+  "passed_over": [],
+  "qpu_seconds_used": 22.0,
+  "runs": [
+    {
+      "option": "no correction",
+      "pick": "good",
+      "mapping": [
+        14
+      ],
+      "place": 1,
+      "mappings": 156,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "meas",
+      "qubits_used": [
+        14
+      ],
+      "measured_on": 14,
+      "gates": 1001,
+      "two_qubit_gates": 0,
+      "depth": 1001,
+      "duration_us": 13.66,
+      "gate_counts": "rz:500 x:500 measure:1",
+      "sweep_error": 0.029402,
+      "simulator_ones": 122,
+      "simulator_error": 0.0305,
+      "simulator_error_sd": 0.0027189037312858283,
+      "calibration_error": 0.0989089420946456
+    },
+    {
+      "option": "no correction",
+      "pick": "good",
+      "mapping": [
+        14
+      ],
+      "place": 1,
+      "mappings": 156,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "meas",
+      "qubits_used": [
+        14
+      ],
+      "measured_on": 14,
+      "gates": 1002,
+      "two_qubit_gates": 0,
+      "depth": 1002,
+      "duration_us": 13.684,
+      "gate_counts": "x:501 rz:500 measure:1",
+      "sweep_error": 0.029505,
+      "simulator_ones": 3875,
+      "simulator_error": 0.03125,
+      "simulator_error_sd": 0.00275106513463422,
+      "calibration_error": 0.10867376076938806
+    },
+    {
+      "option": "no correction",
+      "pick": "average",
+      "mapping": [
+        69
+      ],
+      "place": 78,
+      "mappings": 156,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "meas",
+      "qubits_used": [
+        69
+      ],
+      "measured_on": 69,
+      "gates": 1001,
+      "two_qubit_gates": 0,
+      "depth": 1001,
+      "duration_us": 13.66,
+      "gate_counts": "rz:500 x:500 measure:1",
+      "sweep_error": 0.097666,
+      "simulator_ones": 381,
+      "simulator_error": 0.09525,
+      "simulator_error_sd": 0.004641590177406877,
+      "calibration_error": 0.1150895011985192
+    },
+    {
+      "option": "no correction",
+      "pick": "average",
+      "mapping": [
+        69
+      ],
+      "place": 78,
+      "mappings": 156,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "meas",
+      "qubits_used": [
+        69
+      ],
+      "measured_on": 69,
+      "gates": 1002,
+      "two_qubit_gates": 0,
+      "depth": 1002,
+      "duration_us": 13.684,
+      "gate_counts": "x:501 rz:500 measure:1",
+      "sweep_error": 0.097884,
+      "simulator_ones": 3613,
+      "simulator_error": 0.09675,
+      "simulator_error_sd": 0.004674115892337288,
+      "calibration_error": 0.1283045765393217
+    },
+    {
+      "option": "no correction",
+      "pick": "poor",
+      "mapping": [
+        75
+      ],
+      "place": 156,
+      "mappings": 156,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "meas",
+      "qubits_used": [
+        75
+      ],
+      "measured_on": 75,
+      "gates": 1001,
+      "two_qubit_gates": 0,
+      "depth": 1001,
+      "duration_us": 13.66,
+      "gate_counts": "rz:500 x:500 measure:1",
+      "sweep_error": 0.458897,
+      "simulator_ones": 1846,
+      "simulator_error": 0.4615,
+      "simulator_error_sd": 0.00788222287809727,
+      "calibration_error": 0.09600923618596369
+    },
+    {
+      "option": "no correction",
+      "pick": "poor",
+      "mapping": [
+        75
+      ],
+      "place": 156,
+      "mappings": 156,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "meas",
+      "qubits_used": [
+        75
+      ],
+      "measured_on": 75,
+      "gates": 1002,
+      "two_qubit_gates": 0,
+      "depth": 1002,
+      "duration_us": 13.684,
+      "gate_counts": "x:501 rz:500 measure:1",
+      "sweep_error": 0.459184,
+      "simulator_ones": 2179,
+      "simulator_error": 0.45525000000000004,
+      "simulator_error_sd": 0.007873967194178549,
+      "calibration_error": 0.09844010894683719
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "good",
+      "mapping": [
+        125,
+        117,
+        126
+      ],
+      "place": 1,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        117,
+        125,
+        126
+      ],
+      "measured_on": 126,
+      "gates": 3093,
+      "two_qubit_gates": 13,
+      "depth": 1070,
+      "duration_us": 15.0,
+      "gate_counts": "rz:1551 x:1500 sx:28 cz:13 measure:1",
+      "sweep_error": 0.026904,
+      "simulator_ones": 105,
+      "simulator_error": 0.02625,
+      "simulator_error_sd": 0.002527891290186348,
+      "calibration_error": 0.12812581603672252
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "good",
+      "mapping": [
+        125,
+        117,
+        126
+      ],
+      "place": 1,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        117,
+        125,
+        126
+      ],
+      "measured_on": 126,
+      "gates": 3094,
+      "two_qubit_gates": 13,
+      "depth": 1070,
+      "duration_us": 15.0,
+      "gate_counts": "rz:1551 x:1501 sx:28 cz:13 measure:1",
+      "sweep_error": 0.031615,
+      "simulator_ones": 3863,
+      "simulator_error": 0.03425,
+      "simulator_error_sd": 0.002875627648879458,
+      "calibration_error": 0.20034827224003593
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "average",
+      "mapping": [
+        56,
+        62,
+        63
+      ],
+      "place": 678,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        56,
+        62,
+        63
+      ],
+      "measured_on": 56,
+      "gates": 3102,
+      "two_qubit_gates": 16,
+      "depth": 1075,
+      "duration_us": 15.252,
+      "gate_counts": "rz:1551 x:1500 sx:34 cz:16 measure:1",
+      "sweep_error": 0.058415,
+      "simulator_ones": 239,
+      "simulator_error": 0.05975,
+      "simulator_error_sd": 0.003747663855657281,
+      "calibration_error": 0.09536730288850877
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "average",
+      "mapping": [
+        56,
+        62,
+        63
+      ],
+      "place": 678,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        56,
+        62,
+        63
+      ],
+      "measured_on": 56,
+      "gates": 3103,
+      "two_qubit_gates": 16,
+      "depth": 1076,
+      "duration_us": 15.276,
+      "gate_counts": "rz:1551 x:1501 sx:34 cz:16 measure:1",
+      "sweep_error": 0.066102,
+      "simulator_ones": 3722,
+      "simulator_error": 0.0695,
+      "simulator_error_sd": 0.004020875215671335,
+      "calibration_error": 0.1081532610022089
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "poor",
+      "mapping": [
+        154,
+        152,
+        153
+      ],
+      "place": 1356,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        152,
+        153,
+        154
+      ],
+      "measured_on": 154,
+      "gates": 3102,
+      "two_qubit_gates": 16,
+      "depth": 1075,
+      "duration_us": 15.252,
+      "gate_counts": "rz:1551 x:1500 sx:34 cz:16 measure:1",
+      "sweep_error": 0.267478,
+      "simulator_ones": 1031,
+      "simulator_error": 0.25775,
+      "simulator_error_sd": 0.006915832153472206,
+      "calibration_error": 0.05535000833918434
+    },
+    {
+      "option": "bit-flip, Toffoli",
+      "pick": "poor",
+      "mapping": [
+        154,
+        152,
+        153
+      ],
+      "place": 1356,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        152,
+        153,
+        154
+      ],
+      "measured_on": 154,
+      "gates": 3103,
+      "two_qubit_gates": 16,
+      "depth": 1076,
+      "duration_us": 15.276,
+      "gate_counts": "rz:1551 x:1501 sx:34 cz:16 measure:1",
+      "sweep_error": 0.270802,
+      "simulator_ones": 2950,
+      "simulator_error": 0.26249999999999996,
+      "simulator_error_sd": 0.006956898554672189,
+      "calibration_error": 0.063425011701161
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "good",
+      "mapping": [
+        143,
+        144,
+        136
+      ],
+      "place": 1,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        136,
+        143,
+        144
+      ],
+      "measured_on": 136,
+      "gates": 3111,
+      "two_qubit_gates": 13,
+      "depth": 1076,
+      "duration_us": 15.048,
+      "gate_counts": "rz:1563 x:1500 sx:34 cz:13 measure:1",
+      "sweep_error": 0.032036,
+      "simulator_ones": 109,
+      "simulator_error": 0.02725,
+      "simulator_error_sd": 0.0025742687068369533,
+      "calibration_error": 0.05255251447744401
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "good",
+      "mapping": [
+        143,
+        144,
+        136
+      ],
+      "place": 1,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        136,
+        143,
+        144
+      ],
+      "measured_on": 136,
+      "gates": 3112,
+      "two_qubit_gates": 13,
+      "depth": 1076,
+      "duration_us": 15.048,
+      "gate_counts": "rz:1563 x:1501 sx:34 cz:13 measure:1",
+      "sweep_error": 0.037278,
+      "simulator_ones": 3858,
+      "simulator_error": 0.035499999999999976,
+      "simulator_error_sd": 0.0029257370866159513,
+      "calibration_error": 0.06471665711491736
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "average",
+      "mapping": [
+        108,
+        107,
+        97
+      ],
+      "place": 678,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        97,
+        107,
+        108
+      ],
+      "measured_on": 97,
+      "gates": 3120,
+      "two_qubit_gates": 16,
+      "depth": 1088,
+      "duration_us": 15.372,
+      "gate_counts": "rz:1563 x:1500 sx:40 cz:16 measure:1",
+      "sweep_error": 0.084291,
+      "simulator_ones": 336,
+      "simulator_error": 0.084,
+      "simulator_error_sd": 0.004385886455438627,
+      "calibration_error": 0.12113833292769774
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "average",
+      "mapping": [
+        108,
+        107,
+        97
+      ],
+      "place": 678,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        97,
+        107,
+        108
+      ],
+      "measured_on": 97,
+      "gates": 3121,
+      "two_qubit_gates": 16,
+      "depth": 1088,
+      "duration_us": 15.372,
+      "gate_counts": "rz:1563 x:1501 sx:40 cz:16 measure:1",
+      "sweep_error": 0.090435,
+      "simulator_ones": 3631,
+      "simulator_error": 0.09225000000000005,
+      "simulator_error_sd": 0.00457547640962119,
+      "calibration_error": 0.1339122187957298
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "poor",
+      "mapping": [
+        148,
+        150,
+        149
+      ],
+      "place": 1356,
+      "mappings": 1356,
+      "start": 0,
+      "exact_p1": 0.0,
+      "register": "out",
+      "qubits_used": [
+        148,
+        149,
+        150
+      ],
+      "measured_on": 148,
+      "gates": 3120,
+      "two_qubit_gates": 16,
+      "depth": 1081,
+      "duration_us": 15.3,
+      "gate_counts": "rz:1563 x:1500 sx:40 cz:16 measure:1",
+      "sweep_error": 0.346434,
+      "simulator_ones": 1390,
+      "simulator_error": 0.3475,
+      "simulator_error_sd": 0.007529006408550865,
+      "calibration_error": 0.3244854764393063
+    },
+    {
+      "option": "phase-flip, Toffoli",
+      "pick": "poor",
+      "mapping": [
+        148,
+        150,
+        149
+      ],
+      "place": 1356,
+      "mappings": 1356,
+      "start": 1,
+      "exact_p1": 1.0,
+      "register": "out",
+      "qubits_used": [
+        148,
+        149,
+        150
+      ],
+      "measured_on": 148,
+      "gates": 3121,
+      "two_qubit_gates": 16,
+      "depth": 1082,
+      "duration_us": 15.324,
+      "gate_counts": "rz:1563 x:1501 sx:40 cz:16 measure:1",
+      "sweep_error": 0.353259,
+      "simulator_ones": 2554,
+      "simulator_error": 0.36150000000000004,
+      "simulator_error_sd": 0.007596343692856452,
+      "calibration_error": 0.6559361999338915
+    }
+  ]
+}

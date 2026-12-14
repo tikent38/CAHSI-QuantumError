@@ -1,6 +1,7 @@
 # simulator_predicted.py
 # The Y gate circuit's error on every Fez qubit, calculated exactly from the simulator's own noise model: no shots,
-# so no shot noise. If the simulator works, running the circuit (simulator_measured.py) gives this within shot noise
+# so no shot noise. If the simulator works, running the circuit (simulator_measured.py) gives this within shot noise.
+# One of the three ways y_gate_test.py gets each qubit's error (part 1 of that experiment)
 import statistics
 
 import numpy as np
@@ -8,18 +9,19 @@ from qiskit.quantum_info import Operator, SuperOp
 from qiskit_aer.noise.device import basic_device_gate_errors, basic_device_readout_errors
 from qiskit_ibm_runtime.fake_provider import FakeFez
 
-from noise_common import fez_ops, ideal_result
+from noise_common import y_circuit_in_fez_gates
+from fez_common import ideal_result   # in src/noisy, which importing noise_common puts on the path
 
 
 def simulator_predicted(backend, qubits, num_gates, start_bit):
     # {qubit: error} for every qubit, from the simulator's noise model
-    ops = fez_ops(num_gates, start_bit)
+    ops = y_circuit_in_fez_gates(num_gates, start_bit)
     ideal_bit = ideal_result(num_gates, start_bit)
-    gates, readout = aer_noise(backend)
+    gates, readout = aer_qubit_noise(backend)
     return {q: predicted_error(ops, gates[q], readout[q], ideal_bit) for q in qubits}
 
 
-def aer_noise(backend):
+def aer_qubit_noise(backend):
     # The noise the simulator applies to each qubit, from the same Aer functions AerSimulator.from_backend uses to
     # build its noise model: the X gate's noise channel and the readout error matrix, keyed by qubit
     gates = {q[0]: error for name, q, error in basic_device_gate_errors(target=backend.target)

@@ -7,6 +7,9 @@
 #   mapping_pay_off.py            each option's best and worst mappings, and when the codes pay off on them
 #   mapping_hardware.py           the best and worst mappings on the real ibm_fez, ranked from a calibration file
 #   mapping_hardware_pay_off.py   mapping_pay_off.py's plots for a job mapping_hardware.py ran
+#   mapping_sweep_hardware.py     the sweep's good, average and poor mappings on the real ibm_fez, with the same shots
+# Its code is in two parts: 1. running the experiment, and 3. writing the results. Each script works out its own
+# results (part 2)
 import os
 import sys
 
@@ -37,6 +40,10 @@ CODES = OPTIONS[1:]   # keys of compare_fez.py's CODES
 OPTION_COLORS = dict(zip(OPTIONS, COLORS))
 CHUNK = 300   # circuits sent to the simulator at once: enough to keep every core busy, few enough to fit in memory
 
+
+# ==== 1. Running the experiment =======================================================================================
+# What every mapping script needs to run its circuits: checking the settings, the test circuit placed on chosen
+# Fez qubits, and the noise simulator that gives each circuit's exact error
 
 # ---- The settings ----
 
@@ -141,7 +148,8 @@ def run_batch(batch, sim, readout):
     return rows
 
 
-# ---- Text, CSV files and plots ----
+# ==== 3. Writing the results ==========================================================================================
+# The small pieces of text, CSV rows and plots that repeat across the mapping scripts' reports
 
 def short_name(name):
     # "bit-flip, Toffoli" -> "bit-flip"
@@ -154,6 +162,7 @@ def mapping_text(mapping):
 
 
 def states_text(start_states):
+    # The starting states as text, e.g. "|0> and |1>"
     return " and ".join(f"|{bit}>" for bit in start_states)
 
 
@@ -165,10 +174,12 @@ def heading(text):
 def md_table(header, rows, align):
     # A Markdown table with its columns padded to line up, so it also reads well printed in a terminal. align has one
     # "<" (left) or ">" (right) per column
-    cells = [[str(c) for c in row] for row in [header, *rows]]
+    cells = [[str(cell) for cell in row] for row in [header, *rows]]
     widths = [max(len(row[i]) for row in cells) for i in range(len(header))]
-    line = "| " + " | ".join(f"{{:{a}{w}}}" for a, w in zip(align, widths)) + " |"
-    rule = "|" + "|".join("-" * (w + 1) + ":" if a == ">" else "-" * (w + 2) for a, w in zip(align, widths)) + "|"
+    line = "| " + " | ".join(f"{{:{side}{width}}}" for side, width in zip(align, widths)) + " |"
+    # The line under the header, with a ":" at the right end of each right-aligned column
+    rule = "|" + "|".join("-" * (width + 1) + ":" if side == ">" else "-" * (width + 2)
+                          for side, width in zip(align, widths)) + "|"
     return [line.format(*cells[0]), rule] + [line.format(*row) for row in cells[1:]]
 
 
@@ -187,7 +198,7 @@ def log_axis(axis):
     # Ticks at 1, 2 and 5 times each power of 10, written as plain numbers
     from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
     axis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
-    axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
     axis.set_minor_formatter(NullFormatter())
 
 

@@ -4,10 +4,11 @@
 # Only 9 qubits: decoding each block leaves its syndrome on the block's last two qubits, and decoding
 # the outer phase-flip code leaves its syndrome on q_3 and q_6, so no separate ancillas are needed.
 # This is the bit_flip_toffoli.py correction inside each block, then the phase_flip_toffoli.py
-from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit import QuantumCircuit, QuantumRegister
 
 # Reuse the encoding and the gate handling from shor_encoded.py, so the only difference is the correction
-from shor_encoded import BLOCKS, apply_gates, decode_block, encode
+from code_parts import check_one_qubit, measure_out
+from shor_encoded import BLOCKS, apply_gates, decode_block, decode_outer, encode
 
 
 def shor_toffoli(circuit, measure=True):
@@ -15,8 +16,7 @@ def shor_toffoli(circuit, measure=True):
     # corrected with Toffolis.
     # measure=True also measures the result into the "out" register;
     # measure=False leaves the corrected state decoded on q_0, with the syndromes left on q_1-q_8
-    if circuit.num_qubits != 1:
-        raise ValueError(f"expected a 1-qubit circuit, got {circuit.num_qubits} qubits")
+    check_one_qubit(circuit)
 
     data = QuantumRegister(9, "q")   # the 9 qubits that together hold the 1 qubit being protected
     qc = QuantumCircuit(data)
@@ -40,16 +40,12 @@ def shor_toffoli(circuit, measure=True):
     # 4. Decode the outer phase-flip code and fix its sign flip, the same as phase_flip_toffoli:
     #    the H gates turn a block's sign flip into a bit flip on that block's first qubit,
     #    so q_3 and q_6 are now the syndrome and only a flip on q_0 needs fixing
-    qc.h([data[first] for first in BLOCKS])
-    qc.cx(data[0], data[6])
-    qc.cx(data[0], data[3])
+    decode_outer(qc, data)
     qc.ccx(data[3], data[6], data[0])
 
     # 5. (optional) Measure q_0
     if measure:
         qc.barrier()
-        out = ClassicalRegister(1, "out")
-        qc.add_register(out)
-        qc.measure(data[0], out[0])
+        measure_out(qc, data[0])
 
     return qc

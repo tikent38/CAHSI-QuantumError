@@ -1,8 +1,11 @@
 # fez_common.py
 # Small pieces shared by the experiments on Fez, simulated and real, and by the same experiments on other backends:
-# the default Fez qubits, Fez's gates, the Y gate circuit, reading results, and a backend's wiring without its broken
-# connections
+# the default Fez qubits, Fez's gates, the Y gate circuit and its answer, reading results and their shot noise, how a
+# simulator splits a gate's error into its parts, and a backend's wiring without its broken connections
+import math
+
 from qiskit import QuantumCircuit
+from qiskit.quantum_info import average_gate_fidelity
 from qiskit.transpiler import CouplingMap, Target
 
 # Default Fez qubits for each role, used by compare_fez.py and the hardware runs so they all run on the same qubits.
@@ -23,6 +26,10 @@ DEFAULT_SHOR_ANCILLA_QUBITS = (108, 109, 78, 91, 77, 83, 110, 118)  # their a_0,
 FEZ_BASIS_GATES = ["cz", "id", "rz", "sx", "x"]
 
 
+# ==== 1. Running the experiment =======================================================================================
+# The Y gate circuit and its answer, how Aer builds a gate's noise, a backend's wiring without its broken
+# connections, and reading what a run measured
+
 def y_circuit(bit, num_gates):
     # Prepare |bit>, then num_gates Y gates in a row. Each Y flips the qubit, so with no noise it reads
     # (bit + num_gates) % 2
@@ -34,12 +41,20 @@ def y_circuit(bit, num_gates):
     return qc
 
 
-def prob_one(counts, register_index=0):
-    # How many shots read 1 and how many read 0, as (ones, zeros). When a circuit has more than one classical
-    # register the keys look like "out s", one group per register; register_index picks the group, and the codes'
-    # "out" register is the first one
-    ones = sum(n for key, n in counts.items() if key.split()[register_index] == "1")
-    return ones, sum(counts.values()) - ones
+def ideal_result(num_gates, start_bit):
+    # What the Y gate circuit (y_circuit) reads with no noise: each Y flips the qubit
+    return (start_bit + num_gates) % 2
+
+
+def leftover_depolarizing(gate_error, relax):
+    # The depolarizing parameter for the part of a gate's listed error that T1/T2 relaxation during the gate doesn't
+    # explain, given that relaxation (a thermal_relaxation_error); 0 if relaxation alone is already as bad. This is
+    # how Aer builds a backend's gate noise (qiskit_aer.noise.device.models._device_depolarizing_error), which is why
+    # a simulator's gate noise is relaxation plus a depolarizing part
+    relax_fid = average_gate_fidelity(relax)
+    if gate_error <= 1 - relax_fid:
+        return 0.0
+    return 2 * (gate_error - (1 - relax_fid)) / (2 * relax_fid - 1)
 
 
 def working_coupling_map(backend, max_error=0.5):
@@ -80,3 +95,20 @@ def physical_qubits(circuit):
     measured = [circuit.find_bit(inst.qubits[0]).index for inst in circuit.data if inst.operation.name == "measure"
                 and circuit.find_bit(inst.clbits[0]).registers[0][0].name in ("out", "meas")]
     return touched, measured[0]
+
+
+def prob_one(counts, register_index=0):
+    # How many shots read 1 and how many read 0, as (ones, zeros). When a circuit has more than one classical
+    # register the keys look like "out s", one group per register; register_index picks the group, and the codes'
+    # "out" register is the first one
+    ones = sum(count for key, count in counts.items() if key.split()[register_index] == "1")
+    return ones, sum(counts.values()) - ones
+
+
+# ==== 2. Working out the results ======================================================================================
+# Shot noise
+
+def standard_error(p, shots):
+    # Shot noise: a chance p measured as the fraction of `shots` shots is only known to within about this much (one
+    # standard error), so differences smaller than this can be luck
+    return math.sqrt(p * (1 - p) / shots)

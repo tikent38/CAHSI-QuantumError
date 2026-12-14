@@ -1,22 +1,24 @@
 # calibration_predicted.py
 # The Y gate circuit's error on every Fez qubit if the real ibm_fez behaved exactly as a calibration file downloaded
 # from IBM Quantum says. Calculated exactly like simulator_predicted.py (same predicted_error), but with each qubit's
-# noise built from the calibration file's T1, T2, gate length, X gate error and readout errors instead of FakeFez's
+# noise built from the calibration file's T1, T2, gate length, X gate error and readout errors instead of FakeFez's.
+# One of the three ways y_gate_test.py gets each qubit's error (part 1 of that experiment)
 import os
 import statistics
 
 import numpy as np
-from qiskit.quantum_info import SuperOp, average_gate_fidelity
+from qiskit.quantum_info import SuperOp
 from qiskit_aer.noise import depolarizing_error, thermal_relaxation_error
 from qiskit_ibm_runtime.fake_provider import FakeFez
 
-from noise_common import DEFAULT_CALIBRATION_FILE, fez_ops, ideal_result, load_calibration
-from simulator_predicted import aer_noise, predicted_error
+from noise_common import DEFAULT_CALIBRATION_FILE, load_calibration, y_circuit_in_fez_gates
+from fez_common import ideal_result, leftover_depolarizing   # in src/noisy: importing noise_common puts it on the path
+from simulator_predicted import aer_qubit_noise, predicted_error
 
 
 def calibration_predicted(calibration_file, qubits, num_gates, start_bit):
     # {qubit: error}, or None for a qubit with numbers missing from the calibration file
-    ops = fez_ops(num_gates, start_bit)
+    ops = y_circuit_in_fez_gates(num_gates, start_bit)
     ideal_bit = ideal_result(num_gates, start_bit)
     real, _ = load_calibration(calibration_file, qubits)
     errors = {}
@@ -29,14 +31,14 @@ def calibration_predicted(calibration_file, qubits, num_gates, start_bit):
 def gate_channel(t1_us, t2_us, gate_ns, gate_error):
     # The single-qubit gate noise built from a qubit's T1, T2, gate length and gate error, the same way Aer builds
     # the simulator's: T1/T2 relaxation for the length of the gate, plus depolarizing noise for whatever part of the
-    # gate error T1/T2 don't explain (none if T1/T2 alone are already worse). T2 is capped at 2 * T1
+    # gate error T1/T2 don't explain (none if T1/T2 alone are already worse; see leftover_depolarizing in
+    # src/noisy/fez_common.py). T2 is capped at 2 * T1
     t1, t2, time = t1_us * 1e-6, min(t2_us, 2 * t1_us) * 1e-6, gate_ns * 1e-9
     relax = thermal_relaxation_error(t1, t2, time)
-    relax_fid = average_gate_fidelity(relax)
-    if gate_error <= 1 - relax_fid:
+    depol = leftover_depolarizing(gate_error, relax)
+    if depol == 0:
         return relax
-    depol = min(2 * (gate_error - (1 - relax_fid)) / (2 * relax_fid - 1), 4 / 3)
-    return depolarizing_error(depol, 1).compose(relax)
+    return depolarizing_error(min(depol, 4 / 3), 1).compose(relax)
 
 
 def calibration_noise(cal):
@@ -55,7 +57,7 @@ def check_gate_channel(backend, qubits):
     # and compare with Aer's own: if they match (difference ~0), the calibration prediction is made the same way as
     # the simulator's. Returns the largest difference over all qubits
     target = backend.target
-    aer_gates, _ = aer_noise(backend)
+    aer_gates, _ = aer_qubit_noise(backend)
     worst = 0
     for q in qubits:
         props = target.qubit_properties[q]

@@ -4,9 +4,9 @@
 # another, at even and at odd numbers of gates, since for X and Y gates the exact answer is 0 after an even number and 1
 # after an odd number, and the codes do worse when it is 1.
 # Each backend's qubits are either its least noisy ones or the ones whose noise is closest to the Fez defaults
-# (PICK_QUBITS). Plots the errors and writes them to CSV files, in a folder for each backend. The counting, printing,
-# plots and CSV files are in pay_off_common.py, shared with pay_off_h.py. Change the experiment in the settings block
-# at the bottom of the file
+# (PICK_QUBITS). Plots the errors and writes them to CSV files, in a folder for each backend. This file only says
+# which experiments to run: pay_off_common.py, shared with pay_off_h.py, runs them, works out the pay-off points and
+# writes the results. Change the experiment in the settings block at the bottom of the file
 from functools import partial
 
 from pay_off_common import CSV_DIR, GATE_SETS, IMAGE_DIR, Experiment, gate_set_label, run_backends
@@ -22,7 +22,8 @@ STEPS = {"x": 2, "y": 2, "z": 2, "repeat": 6, "id": 2}   # any gate set not list
 
 
 def check_settings(gate_sets):
-    unknown = [g for g in gate_sets if g not in GATE_SETS]
+    # Stops with an error if a gate set isn't one of compare_fez.py's GATE_SETS
+    unknown = [gate_set for gate_set in gate_sets if gate_set not in GATE_SETS]
     if unknown:
         raise ValueError(f"unknown gate set(s) {unknown}; use any of {list(GATE_SETS)}")
 

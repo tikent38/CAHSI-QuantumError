@@ -1,11 +1,17 @@
 {
     // Scripts import code from other folders of src (src/noisy for the codes and circuits, src/output_tools for
-    // printing, CSV files and plots), added to sys.path when they run; this tells Pylance to look in these folders
-    // too, so it doesn't mark those imports as unresolved
+    // printing, CSV files and plots, and so on), added to sys.path when they run. This tells Pylance to look in every
+    // one of those folders too, so it doesn't mark those imports as unresolved, and Go to Definition and hovering over
+    // a name work across folders
     "python.analysis.extraPaths": [
         "src/noisy",
+        "src/noiseless",
         "src/output_tools",
+        "src/pay_off",
+        "src/qubit_mapping",
         "src/real_hardware_runs",
-        "src/hardware_vs_simulator"
+        "src/hardware_vs_simulator",
+        "src/simulator_noise_sources",
+        "src/theory_validation"
     ]
 }

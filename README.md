@@ -2,7 +2,45 @@
 
 A repository for the CAHSI project: **Reproducible Benchmarking of Small Quantum Error-Correction Circuits for Quantum Software Reliability**.
 
-The project studies the three-qubit bit-flip and phase-flip codes and the nine-qubit Shor code in Qiskit: first on a noiseless simulator to check that they work, then with injected errors, on the noise simulators of IBM machines, and on the real `ibm_fez`, to see when error correction actually lowers the error rate compared with running a circuit unencoded.
+## Project summary
+
+**The question.** Today's quantum computers make errors on every gate. Quantum error correction is the standard fix: spread one qubit's information over several, so that a single error can be found and undone without destroying the information. But every code adds qubits and gates, and on today's noisy machines each of those brings errors of its own, so a code can make things worse. This project asks **when the smallest codes actually lower a circuit's error rate**, compared with running the same circuit unprotected. The codes are the 3-qubit bit-flip and phase-flip codes and the 9-qubit Shor code, each built two ways.
+
+**How.** Every experiment runs the same simple 1-qubit test circuit (for example, Y gates over and over) with no correction and with each code, and compares how often each reads the wrong answer. Each step builds on the one before:
+
+1. Build the codes in Qiskit, and check on a perfect simulator that each finds and fixes every single error (`src/noiseless/`).
+2. Check them against the textbook formulas, under noise whose kind and strength are set by hand (`src/theory_validation/`).
+3. Count how many gates a circuit needs before a code beats no correction (its *pay-off point*) on the noise simulators of 8 IBM machines (`src/pay_off/`).
+4. Test whether *which qubits* a circuit runs on matters more than whether it uses a code (`src/qubit_mapping/`).
+5. Run the codes on IBM's real 156-qubit `ibm_fez`, and check how closely its simulator matches it (`src/real_hardware_runs/`, `src/hardware_vs_simulator/`, `src/simulator_noise_sources/`).
+
+**What we've found so far.**
+
+- **The codes work as designed.** With no noise, every code gives the exact answer, and under noise set by hand the simulated failure rates match the theory formulas within shot noise.
+- **A code only pays off in long enough circuits.** On the simulators, the bit-flip code beats no correction after 48 to 375 X gates on 7 of the 8 machines, depending on the machine, and not within 1500 gates on the eighth (Sherbrooke). See [`pay_off_table.md`](src/pay_off/reports/pay_off_table.md). By 500 Y gates the codes help on average: over every way of placing them on Fez's qubits, the median error is 0.098 with no correction, 0.062 with the bit-flip code and 0.087 with the phase-flip code, and on the same qubits the bit-flip code beats no correction on 78% of placements and the phase-flip code on 55%.
+- **Each code protects against one kind of error and makes the other worse.** In the noise sweep, with noise on every gate and measurement, no code ever beat no correction on superposition states like `|+>`.
+- **H gates stop the codes paying off.** No code has a protected H, so each H means decoding, applying the H to the bare qubit and encoding again: 4 more two-qubit gates, with the qubit unprotected in between and left in a superposition. With an H every 50 gates or more often, neither code paid off within 500 gates on Fez, apart from the phase-flip code on X gates with an H every 50 (at 130 gates). With an H every 100 gates, the X, Y and Repeat circuits paid off at 40 gates, before the first H. See [`pay_off_h_points.csv`](src/pay_off/csvs/fez/pay_off_h_points.csv).
+- **On the simulator, the qubits matter more than the code.** Across every way of placing the circuit on Fez's qubits, which qubits it runs on accounts for 54% of the spread in error, and the choice between no correction and the two codes for 8%. See [`mapping_sweep_y_500.md`](src/qubit_mapping/reports/mapping_sweep_y_500.md). So when a code pays off depends mostly on which qubits each side gets. Against no correction on one of Fez's worst qubits, the codes on their best qubits paid off within 26 Y gates in every pairing; against no correction on one of its best qubits, the codes on their worst qubits never paid off within 1000 gates ([`mapping_pay_off_y_500.md`](src/qubit_mapping/reports/mapping_pay_off_y_500.md)). A good qubit with no correction can make a code look unnecessary, and a bad one can make it look essential.
+- **That also makes backends hard to compare.** Every backend's qubits have different noise, so a backend's pay-off point depends on which of its qubits run the circuit as much as on the backend. The pay-off table runs each backend on the qubits whose noise is closest to the Fez defaults' (`PICK_QUBITS = "like fez"`), but no match is exact: the table lists each backend's qubits and their noise.
+- **The Toffoli versions do better than the if-block versions.** On Fez they take 13 two-qubit gates instead of 24, need no ancillas, and measure only once, at the end. The if-block versions read the syndrome partway through and fix the qubit by what they read, so a misread syndrome "fixes" a healthy qubit: under measurement noise alone that nearly doubles their error on `|0>` and `|1>`, while the Toffoli versions fail no more often than no correction. The later experiments all use the Toffoli versions.
+- **The Shor code only beat no correction where its gates were free.** It applies an X as a Z on all 9 qubits, which adds no noise (see below), so on X circuits its error stays at its fixed cost: 0.016 on Fez with the Toffoli correction and 0.18 with if blocks, which no correction passes after about 50 X gates and somewhere between 500 and 1500 X gates. On Y and Z circuits, where each gate is an X on all 9 qubits, it was worse than no correction at every number of gates tried, and the gap grew: at 1500 Y gates, 0.44 with the Toffoli correction against 0.25. Encoding and correcting it also take far more two-qubit gates on Fez: 64 with a Toffoli and 287 with if blocks, against 13 for the 3-qubit Toffoli codes. These numbers are from single `compare_fez.py` runs (2000 shots, seed 3), not from the committed results.
+- **The real machine differs from its simulator.** The Fez simulator's noise numbers match a real `ibm_fez` calibration within a factor of 2 in every area checked on only 13 of its 156 qubits ([`good_qubits.md`](src/hardware_vs_simulator/reports/good_qubits.md)). On the real machine, one job so far found that using a code changed the error about twice as much as picking the qubits, while the simulator predicted the qubits would matter far more. That was mostly because a few qubits that looked very bad in the 4-day-old calibration file the job was ranked from weren't nearly as bad when it ran. See [`mapping_hardware_ibm_fez_y_200.md`](src/qubit_mapping/reports/mapping_hardware_ibm_fez_y_200.md).
+
+**Things to know when reading the results.**
+
+- **Z, S and T gates add no noise.** IBM's machines do Z rotations (`rz`) in software: instead of sending a pulse, they shift the phase of every pulse after it. So `rz` takes no time and has no error, on the real machines and in their simulators, and Z, S and T are all `rz`. A circuit of only Z gates gets no noisier however long it is, so no code pays off on one: a code can only add its own gates' errors. On Fez, neither 3-qubit code did within 500 gates, and the pay-off table leaves Z out.
+- **A Y gate gets the same noise as an X gate.** The transpiler turns each Y into an X and a free `rz`. So the bit-flip code, which applies a Y as a Y on all 3 qubits, pays off at exactly the same number of Y gates as X gates on all 8 machines.
+- **Inside the phase-flip code, X gates are free.** It stores 0 and 1 as `|+++>` and `|--->`, so it applies an X as a Z on each qubit, and a Z as an X on each. Its error doesn't grow with the number of X gates at all, so on X circuits its pay-off point only measures how long no correction takes to catch up with the code's fixed cost. On Y circuits, where each Y is three noisy gates, it pays off later than on X circuits in 14 of the table's 16 cells (8 machines, even and odd). The Shor code works the same way (see above).
+- **Ending in `|1>` costs more than ending in `|0>`, mostly for the codes.** For X, Y and Repeat circuits, where the answer changes with the number of gates, the odd column of the pay-off table (answer 1) is later in 42 of the 43 cells where both columns paid off: on Fez the bit-flip code needs 155 X gates instead of 48. For ID circuits, where the answer is always 0, it's later in only 4 of 10, so it's the answer that matters, not the number of gates. At 500 Y gates on Fez, no correction's median error is the same from `|0>` and `|1>` (0.098), while the bit-flip code's rises from 0.059 to 0.065. `|1>` is the qubit's excited state, and it can decay to `|0>` while gates run (T1). A code holds its answer on one qubit through the Toffoli correction at the end, so when the answer is 1 that qubit has the whole correction to decay through, while no correction's qubit is read right away. On the real machine there's a second reason: a 1 is misread as 0 about twice as often as a 0 as 1 (median 0.014 against 0.007 in the calibration file), while the Fez simulator's readout error is the same both ways.
+
+**Still to look into.**
+
+- Other repeated gate sequences: the pay-off table only counts X, Y, ID, and X, Y, Z in turn.
+- A full pay-off count for the Shor code, which isn't in the pay-off table.
+
+The reasoning behind each choice, and what these results can't show, are in [`notes/experiment_decisions.md`](notes/experiment_decisions.md).
+
+**New to the project?** Start with [`notes/code_guide.md`](notes/code_guide.md): how the code fits together, what order to read it in, and the words it uses. Every experiment script is split into the same three marked parts: running the experiment, working out the results, and writing the results (CSV files, plots and reports). The guide shows where each experiment's parts are. The rest of this README says how to install and run everything.
 
 ## Getting started
 
@@ -36,6 +74,7 @@ python src/installation_tests/aer_noise_test.py
 ```text
 CAHSI-QuantumError/
 ├── notes/
+│   ├── code_guide.md                 # start here: how the code fits together, and the words it uses
 │   ├── error_codes.md                # the codes: theory, how they're built, the Toffoli correction
 │   ├── experiment_decisions.md       # the choices behind the experiments, and what the results can't show
 │   └── research_papers.md            # links to related papers
@@ -56,9 +95,11 @@ CAHSI-QuantumError/
     │   ├── phase_flip_toffoli.py
     │   ├── shor_encoded.py
     │   ├── shor_toffoli.py
+    │   ├── code_parts.py             # shared: the steps the codes above (and the noiseless ones) are built from
     │   ├── fez_common.py             # shared: default Fez qubits and gates, the Y gate circuit, reading results, wiring
     │   ├── compare_fez.py            # runs a circuit unencoded and with each code, on Fez's noise
-    │   └── compare_backends.py       # the same on any fake backend, built on compare_fez.py (pay_off/ uses this one)
+    │   ├── compare_backends.py       # the same on any fake backend, built on compare_fez.py (pay_off/ uses this one)
+    │   └── benchmarking_csv.py, testbenchmarking.py, matplot_benchmarks.py   # Diana's benchmarking scripts
     ├── theory_validation/            # the codes under noise set by hand, checked against the theory formulas
     │   ├── theory_validation.py      # X or Z errors alone: the codes' failure rates vs. the theory formulas
     │   ├── noise_sweep.py            # depolarizing and measurement noise of any strength, alone and together
@@ -70,9 +111,9 @@ CAHSI-QuantumError/
     │   ├── pay_off_h.py              # the same with an H gate every k gates
     │   ├── pay_off_report.py         # writes reports/pay_off_table.md from the pay_off_parallel.py results
     │   ├── pay_off_common.py         # shared: finding the pay-off points, printing, plots, CSV files
-    │   ├── csvs/                     # pay_off.py and pay_off_h.py results, one folder per backend
+    │   ├── csvs/                     # pay_off_h.py results (fez/); pay_off.py writes here too, a folder per backend
     │   ├── images/
-    │   ├── parallel_runs/            # pay_off_parallel.py results: csvs/, images/, logs/, jobs/
+    │   ├── parallel_runs/            # the pay-off results (from pay_off_parallel.py): csvs/, images/, logs/, jobs/
     │   └── reports/                  # pay_off_table.md: pay-off points, gate counts and depth by backend
     ├── qubit_mapping/                # which qubits a circuit runs on, against which code it uses
     │   ├── mapping_common.py         # shared by the four scripts below: circuits, the simulator, text, CSV rows, plots
@@ -80,6 +121,7 @@ CAHSI-QuantumError/
     │   ├── mapping_pay_off.py        # each option's best and worst mappings, and pay-off points between them
     │   ├── mapping_hardware.py       # the best and worst mappings on the real ibm_fez, ranked from a calibration file
     │   ├── mapping_hardware_pay_off.py # mapping_pay_off.py's plots for the ibm_fez run, simulator against machine
+    │   ├── mapping_sweep_hardware.py # the sweep's good, average and poor mappings on the real ibm_fez, same shots
     │   ├── csvs/                     # results, and the ibm_fez calibration file mapping_hardware.py ranks from
     │   ├── images/
     │   └── reports/                  # mapping_sweep_<gate set>_<gates>.md and mapping_pay_off_<gate set>_<gates>.md
@@ -116,7 +158,7 @@ What each directory is for:
 - **`src/noisy/`**: The codes built to protect any 1-qubit circuit, run on a noise simulator next to the same circuit with no correction.
 - **`src/theory_validation/`**: Runs the codes under noise whose strength is set by hand, instead of a backend's fixed noise. Checks their failure rates against the theory formulas, and sweeps the strength of X, Z, depolarizing and measurement noise to see when a code helps.
 - **`src/pay_off/`**: Runs `compare_backends.py` at many numbers of gates for the chosen backends and gate sets, and plots the error with no correction next to the Toffoli bit-flip and phase-flip codes, to show where each code starts paying off.
-- **`src/qubit_mapping/`**: Runs one test circuit on the simulator with no correction on every Fez qubit, and with the Toffoli bit-flip and phase-flip codes on every way of placing their 3 qubits on connected Fez qubits. Shows how much of the difference in logical error comes from the mapping, and how much from the choice of code. Then lists each option's best and worst mappings, and finds when the codes pay off on good or bad qubits against no correction on good or bad qubits. Finally it runs the best and worst mappings on the real ibm_fez, ranked from a calibration file, to see whether the mapping matters as much there.
+- **`src/qubit_mapping/`**: Runs one test circuit on the simulator with no correction on every Fez qubit, and with the Toffoli bit-flip and phase-flip codes on every way of placing their 3 qubits on connected Fez qubits. Shows how much of the difference in logical error comes from the mapping, and how much from the choice of code. Then lists each option's best and worst mappings, and finds when the codes pay off on good or bad qubits against no correction on good or bad qubits. Finally it runs the best and worst mappings on the real ibm_fez, ranked from a calibration file, to see whether the mapping matters as much there, and a good, average and poor mapping of each option from the sweep, with the same circuits and shots on the simulator and the machine.
 - **`src/output_tools/`**: Shared code every script uses for printing tables, writing CSV and text files, and drawing and saving plots, so they all look the same.
 - **`src/real_hardware_runs/`**: Runs the bit-flip and phase-flip codes on the real ibm_fez through IBM Quantum, next to the same circuits on the simulator. Saves every result and job ID.
 - **`src/simulator_noise_sources/`**: Simulator only: splits each Fez qubit's error into its sources (readout, gate, T1, T2) to show which ones matter most.
@@ -128,7 +170,7 @@ What each directory is for:
 python src/noiseless/error_test.py
 ```
 
-Runs a code with no error and with an error on each qubit, and prints the syndrome and needed correction for each case. Choose which code to test by uncommenting `test_bit_flip()`, `test_phase_flip()`, or `test_shor()` at the bottom of the file.
+Runs a code with no error and with an error on each qubit, and prints the syndrome and needed correction for each case. Choose which codes to test with `CODES_TO_TEST` at the bottom of the file (`"bit_flip"`, `"phase_flip"`, `"shor"`); `SHOW_DIAGRAMS = True` also opens every Shor circuit as a picture.
 
 ## Noisy comparison
 
@@ -185,7 +227,7 @@ Injects X or Z errors with probability p (from 0 to 0.5) at one step on each qub
 python src/theory_validation/noise_sweep.py
 ```
 
-Runs the codes next to no correction under noise whose strength is set by hand, one kind of noise at a time and then both together. The whole thing takes about 3 minutes.
+Runs the codes next to no correction under noise whose strength is set by hand, one kind of noise at a time and then both together. The whole thing takes about 3 minutes. Its results aren't in the repository yet: running it writes them.
 
 | Experiment | What's noisy | What it sweeps | Checked against |
 |---|---|---|---|
@@ -243,7 +285,7 @@ Notes:
 
 - The full run took about 6.5 hours on a 12-core M2 Max. Most jobs took 10 to 40 minutes. The slowest took up to 5.6 hours, since a code that never pays off counts all the way to `MAX_GATES`. To keep the Mac from sleeping, start it with `caffeinate -i python src/pay_off/pay_off_parallel.py`, and keep the lid open.
 - `pay_off_parallel.py` skips jobs that already finished, so a stopped run picks up where it left off. Their results are committed, so delete `src/pay_off/parallel_runs/jobs` to run them again.
-- `pay_off.py` overwrites a backend's CSV files with only the gate sets of that run. That's why `src/pay_off/csvs/` is incomplete: Kingston, Washington and Kolkata only have ID and Repeat there, and Brisbane only has ID. `src/pay_off/parallel_runs/csvs/` has all of them.
+- The committed pay-off results are all in `src/pay_off/parallel_runs/`. `src/pay_off/csvs/` and `src/pay_off/images/` only hold the `pay_off_h.py` results for Fez. When `pay_off.py` runs, it writes there too, and it overwrites a backend's CSV files with only the gate sets of that run.
 - `python src/pay_off/pay_off_report.py` rebuilds `src/pay_off/reports/pay_off_table.md` from `parallel_runs/csvs/`: each code's pay-off points, with the transpiled gate count and depth at those points. It only transpiles, so it takes about 30 seconds.
 
 The pay-off points come from each backend's full noise model at its fixed strength, on circuits that keep the qubit at 0 or 1, with one correction at the end. So they don't separate depolarizing from measurement noise, don't sweep the physical error rate, and don't count errors that only change the logical phase. `noise_sweep.py` tests those three. See "What the Results Can't Show" in [`notes/experiment_decisions.md`](notes/experiment_decisions.md).
@@ -364,6 +406,30 @@ MAX_GATES = 400           # where the simulator's lines end
 
 The plots for job `dbu8rr8vv3fc73c0vg6g` are in [`src/qubit_mapping/reports/mapping_hardware_pay_off_ibm_fez_y_200.md`](src/qubit_mapping/reports/mapping_hardware_pay_off_ibm_fez_y_200.md).
 
+### Good, average and poor mappings from the sweep, on the real ibm_fez
+
+```bash
+python src/qubit_mapping/mapping_sweep_hardware.py
+```
+
+Takes three mappings of each option from the sweep's results on the Fez simulator (so run `mapping_sweep.py` first): a good one (the lowest error in the sweep), an average one (the median) and a poor one (the highest). It runs the very circuits the sweep ran, on the simulator and on the real ibm_fez, with the same number of shots on both, so the two can be compared directly: do the mappings that do well on the simulator also do well on the machine? Each mapping runs once from `|0>` and once from `|1>`, so 18 circuits go in one job. Like `mapping_hardware.py`, it connects to IBM Quantum (see "Real hardware runs" below), and submits as soon as the circuits are built.
+
+```python
+GATE_SET = "y"            # the sweep to pick from: csvs/mapping_sweep_<GATE_SET>_<NUM_GATES>.csv
+NUM_GATES = 500           # the circuits run with this many gates, as in the sweep
+SHOTS = 4000              # shots per circuit, on the simulator and the machine alike
+BACKEND_NAME = "ibm_fez"  # "fake_fez" tries the whole script on your own machine, with no account or QPU time
+SEED = 3                  # the sweep's transpiler seed (it must match)
+CALIBRATION_FILE = os.path.join(CSV_DIR, "ibm_fez_calibrations_2026-11-21T02_37_28Z.csv")   # None leaves it out
+RESUME = False            # True gets the results of the job this script submitted last
+```
+
+- **The same circuits.** Each circuit is built exactly as the sweep built it, and the script checks that it gives the sweep's error before submitting. A mapping the machine can't run today (a qubit or connection it uses is out of service) is passed over for the next one in the sweep's ranking.
+- **Today's numbers too.** With a calibration file, the report and the plot also show what the machine's own numbers predict for each circuit. The simulator's numbers are from February 2025, so this tells apart a mapping whose qubits have changed since from one the simulator gets wrong. With the 2026-11-21 file, the sweep's poor no-correction qubit (Fez 75) and its poor bit-flip placement are predicted to be the best of their three today, and its good bit-flip placement the worst. Download a fresh file just before submitting.
+- **QPU time.** 18 circuits of 4000 shots come to about 21 s, worked out from the circuits' lengths and the 250 µs the machine waits between shots. The same working out gave 25 s for the first `mapping_hardware.py` job, which IBM charged 26.0 s. IBM's quick rule, 2 s plus 0.35 ms per shot of each circuit, gives at most 27 s, and stays under 4 minutes up to about 37,000 shots per circuit.
+- **Running it again.** Every run submits a new job, and the earlier job's `csvs/` files are kept, renamed with its job ID. The job ID is saved as soon as it is submitted, so if you stop waiting (Ctrl+C), set `RESUME = True` and run the script again to get the results.
+- **Results**, with `<name>` standing for `mapping_sweep_hardware_ibm_fez_y_500`: `csvs/<name>.csv` (every circuit, with its error in the sweep, on the simulator, from the calibration file and on the machine), `csvs/<name>_job.json` (the job and its plan), `reports/<name>.md` and `images/<name>.png`.
+
 ## Real hardware runs
 
 ```bash
@@ -402,17 +468,11 @@ Rerunning a script overwrites its committed results. CSV files come back with Wi
 Checked on 2026-11-03 from a clean clone with the versions above. Every row of these matched the committed files:
 
 - `src/theory_validation/csvs/theory_validation.csv`
-- `noise_sweep_both.csv`, `noise_sweep_depolarizing.csv` and `noise_sweep_measurement.csv` in `src/theory_validation/csvs/`
 - `src/pay_off/reports/pay_off_table.md`
 - `model_check.csv`, `model_check_cz.csv` and `y_gate_test_1000.csv` in `src/hardware_vs_simulator/csvs/`, and `src/hardware_vs_simulator/reports/good_qubits.md`
 - `y_gate_noise_sources_1000.csv` and `y_gate_noise_sources_1000_properties.csv` in `src/simulator_noise_sources/csvs/`
 - `pay_off.csv` and `pay_off_points.csv` for Repeat on Fez, in `src/pay_off/parallel_runs/jobs/repeat/fez/`
 
-The rest of the pay-off runs weren't repeated from a clean clone, since they take hours. Other checks, in an existing environment with the same versions: X with an H every 50 gates on Fez matched `pay_off_h.csv`, and `pay_off_parallel.py` matched all 37,917 rows it shares with `pay_off.py`'s CSV files. numpy isn't pinned: the clean install picked 2.5.4 where the existing environment has 2.5.3, and its rows still matched the committed files.
+The rest of the pay-off runs weren't repeated from a clean clone, since they take hours. Other checks, in an existing environment with the same versions: X with an H every 50 gates on Fez matched `pay_off_h.csv`, and `pay_off_parallel.py` matched all 37,917 rows it shared with `pay_off.py`'s runs (whose files were later removed as duplicates). numpy isn't pinned: the clean install picked 2.5.4 where the existing environment has 2.5.3, and its rows still matched the committed files.
 
-These results won't come back the same from the current code and settings:
-
-- `src/pay_off/images/<backend>/pay_off_z.png` and `src/pay_off/images/shor-fez/` reproduce with Aer's default simulation method, not the `method="statevector"` the code uses now. The Shor Repeat plot also used an older qubit layout.
-- `src/pay_off/csvs/pay_off.csv` and `src/pay_off/csvs/pay_off_points.csv` are an older Washington run, measured on qubit 51. Washington is now measured on qubit 54.
-- In `src/qubit_mapping/`, only the files named `mapping_sweep_y_500` come from the current script. `mapping_sweep_x.csv`, `mapping_sweep_y.csv`, `mapping_sweep_repeat.csv`, `mapping_sweep_id.csv` and `mapping_sweep_summary.csv`, and the plots with those names and `mapping_sweep_shares.png`, are from an earlier version of `mapping_sweep.py`. It ran each gate set at 0, 50, 100, 200, 500 and 1000 gates, with no correction on 154 of Fez's qubits.
-- `src/real_hardware_runs/` ran on the real machine, whose noise changes over time.
+The results in `src/real_hardware_runs/` won't come back the same: they ran on the real machine, whose noise changes over time.

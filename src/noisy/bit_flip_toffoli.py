@@ -2,10 +2,11 @@
 # The same bit-flip code as bit_flip_encoded.py, but the error is corrected with a Toffoli (CCNOT) gate
 # inside the circuit instead of measuring ancillas and using if blocks
 # Only 3 qubits: after decoding, q_1 and q_2 hold the syndrome, so no separate ancillas are needed.
-from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit import QuantumCircuit, QuantumRegister
 
 # Reuse the encoding and the gate handling from bit_flip_encoded.py, so the only difference is the correction
 from bit_flip_encoded import apply_gates, decode, encode
+from code_parts import check_one_qubit, measure_out
 
 
 def bit_flip_toffoli(circuit, measure=True):
@@ -21,8 +22,7 @@ def toffoli_code(circuit, measure, encode, apply_gates, decode):
     # A 3-qubit code corrected with a Toffoli, built from that code's own encode, apply_gates and decode.
     # phase_flip_toffoli.py uses this too: decoding the phase-flip code turns a sign flip back into a bit flip,
     # so from there the correction is the same
-    if circuit.num_qubits != 1:
-        raise ValueError(f"expected a 1-qubit circuit, got {circuit.num_qubits} qubits")
+    check_one_qubit(circuit)
 
     data = QuantumRegister(3, "q")   # the 3 qubits that together hold the 1 qubit being protected
     qc = QuantumCircuit(data)
@@ -47,8 +47,6 @@ def toffoli_code(circuit, measure, encode, apply_gates, decode):
     # 5. (optional) Measure q_0
     if measure:
         qc.barrier()
-        out = ClassicalRegister(1, "out")
-        qc.add_register(out)
-        qc.measure(data[0], out[0])
+        measure_out(qc, data[0])
 
     return qc

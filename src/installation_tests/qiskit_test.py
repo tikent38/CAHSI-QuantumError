@@ -1,4 +1,5 @@
 # qiskit_test.py
+# Checks that Qiskit is installed: prints its version and draws a 1-qubit circuit. Run this one first
 import qiskit
 from qiskit import QuantumCircuit
 

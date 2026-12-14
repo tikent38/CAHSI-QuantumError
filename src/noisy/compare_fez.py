@@ -4,6 +4,10 @@
 # compare_backends.py runs the same experiment on any fake backend, and reuses everything here that doesn't depend on
 # the backend: the test circuits, the codes, and the steps that transpile, run and print the circuits.
 # Change the experiment in the settings block at the bottom of the file
+#
+# The file is in three parts, each under a banner: 1. running the experiment (test_circuit, prepare, on_fez, run_all),
+# 2. working out the results (run_errors), 3. writing the results (printing). compare(), at the bottom, does them in
+# order.
 import os
 import random
 import sys
@@ -45,7 +49,11 @@ CODES = {
 DEFAULT_CODES = ("bit-flip, if blocks", "bit-flip, Toffoli", "phase-flip, if blocks", "phase-flip, Toffoli")
 
 
-# ---- The test circuits ----
+# ==== 1. Running the experiment =======================================================================================
+# The test circuit, each code's version of it, every circuit placed on Fez's qubits, and running them on the
+# Fez noise simulator. compare_backends.py and src/pay_off reuse these steps
+
+# ---- The test circuit ----
 
 def random_circuit(num_gates, seed, gates):
     # num_gates gates picked at random from gates. The same seed always gives the same circuit
@@ -78,8 +86,6 @@ GATE_SETS = {
 }
 
 
-# ---- Helpers ----
-
 def test_circuit(gate_set, num_gates, seed, mirror):
     # The circuit compare() runs, before any code is applied. The seed also sets the transpiler and simulator seeds,
     # so it matters even for the gate sets that aren't random
@@ -100,8 +106,11 @@ def check_no_h(circuit):
     # H has no protected version in any of the codes (all would have to decode around it),
     # so circuits passed to compare() must not contain any
     if "h" in circuit.count_ops():
-        raise ValueError(f"circuit contains {circuit.count_ops()['h']} H gate(s); compare() only supports circuits without H")
+        raise ValueError(f"circuit contains {circuit.count_ops()['h']} H gate(s); compare() only supports circuits "
+                         "without H")
 
+
+# ---- Each code's version of it ----
 
 def encode_all(circuit, codes):
     # Each code's version of the circuit. A code that can't run this circuit raises ValueError (the Shor codes only
@@ -114,6 +123,19 @@ def encode_all(circuit, codes):
             skipped[name] = err
     return encoded, skipped
 
+
+def prepare(circuit, codes):
+    # What every run needs from the test circuit, before anything is put on a backend: the exact chance of reading 1,
+    # straight from the state (no shots or noise), the circuit with no correction (measured: the codes add their own
+    # measurement), and each code's version (see encode_all). compare_backends.py and src/pay_off use it too
+    exact_p1 = Statevector(circuit).probabilities()[1]
+    plain = circuit.copy()
+    plain.measure_all()
+    encoded, skipped = encode_all(circuit, codes)
+    return exact_p1, plain, encoded, skipped
+
+
+# ---- Placing the circuits on Fez's qubits ----
 
 def code_layout(backend, data, ancillas, num_data, num_ancillas, code, label="Fez"):
     # One code's layout, data + ancillas, after checking it has the right number of qubits, uses each qubit once, and
@@ -159,21 +181,21 @@ def transpile_all(plain, encoded, layouts, options, label, spare_qubit, skipped=
     # skipped: when given, a code the transpiler can't put on the backend is moved into it with the reason, instead
     # of stopping the run.
     # Returns the circuits, {run: circuit}, and the no-correction run each code is compared with, {code: run}
-    coded = {}
+    code_circuits = {}
     for name, qc in list(encoded.items()):
         try:
-            coded[name] = transpile(qc, initial_layout=layout_for(name, layouts)[:qc.num_qubits], **options)
+            code_circuits[name] = transpile(qc, initial_layout=layout_for(name, layouts)[:qc.num_qubits], **options)
         except TranspilerError as err:
             if skipped is None:
                 raise
             skipped[name] = f"the transpiler can't put it on {label}: {str(err).strip(chr(39))}"
             del encoded[name]
-    measured_on = {name: physical_qubits(qc)[1] for name, qc in coded.items()}
-    plain_for = {name: f"no correction ({label} {q})" for name, q in measured_on.items()}
+    measured_on = {name: physical_qubits(qc)[1] for name, qc in code_circuits.items()}
+    compared_with = {name: f"no correction ({label} {q})" for name, q in measured_on.items()}
     circuits = {f"no correction ({label} {q})": transpile(plain, initial_layout=[q], **options)
                 for q in dict.fromkeys(measured_on.values()) or [spare_qubit]}
-    circuits.update(coded)
-    return circuits, plain_for
+    circuits.update(code_circuits)
+    return circuits, compared_with
 
 
 def on_fez(plain, encoded, backend, layouts, seed):
@@ -191,6 +213,8 @@ def on_fez(plain, encoded, backend, layouts, seed):
     return transpile_all(plain, encoded, layouts, options, "Fez", layouts["bit/phase-flip"][0])
 
 
+# ---- Running them ----
+
 def run_all(plain, circuits, backend, shots, seed, label="Fez", **simulator_options):
     # [(name, counts)]: the test circuit on a perfect simulator, then every transpiled circuit on the backend's noise
     # simulator. label is the backend's name in the names of the runs. simulator_options go to the noise simulator:
@@ -203,14 +227,23 @@ def run_all(plain, circuits, backend, shots, seed, label="Fez", **simulator_opti
     return runs
 
 
-# ---- Printing ----
-# print_setup is this file's own. compare_backends.py puts its own together from the same three parts
+# ==== 2. Working out the results ======================================================================================
+# How far each run's result is from the exact answer
+
+def run_errors(runs, shots, exact_p1):
+    # Each run's error, {run: |P(1) - exact P(1)|}, from run_all's [(name, counts)]
+    return {name: abs(prob_one(counts)[0] / shots - exact_p1) for name, counts in runs}
+
+
+# ==== 3. Writing the results ==========================================================================================
+# Printing what ran, each run's result, and each circuit's size on Fez. print_setup is this file's own:
+# compare_backends.py puts its own together from the same three parts
 
 def print_circuit(gate_set, num_gates, seed, mirror, shots, given=None):
     # The test circuit and the shots. given: the test circuit compare_backends.py's compare() was handed, if it wasn't
     # made from gate_set
     if given is not None:
-        counts = ", ".join(f"{gate}:{n}" for gate, n in given.count_ops().items())
+        counts = ", ".join(f"{gate}:{count}" for gate, count in given.count_ops().items())
         print(f"Given circuit: {given.size()} gates ({counts})")
     else:
         kind, gates = GATE_SETS[gate_set]
@@ -226,9 +259,9 @@ def print_qubits(layouts, label="Fez"):
     print(" " * 15 + "Shor " + (f"data {shor[:9]}, ancillas {shor[9:]}" if shor else "none"))
 
 
-def print_compared_with(plain_for, exact_p1, skipped):
+def print_compared_with(compared_with, exact_p1, skipped):
     # The no-correction run each code is compared with, the exact answer, and the codes left out, with the reason
-    print("Compared with:  " + ",  ".join(f"{name} -> {run}" for name, run in plain_for.items())
+    print("Compared with:  " + ",  ".join(f"{name} -> {run}" for name, run in compared_with.items())
           + "  (no correction runs on the qubit each code is measured on)")
     print(f"Exact answer:  P(0) = {1 - exact_p1:.4f}   P(1) = {exact_p1:.4f}")
     for name, err in skipped.items():
@@ -236,10 +269,12 @@ def print_compared_with(plain_for, exact_p1, skipped):
     print()
 
 
-def print_setup(gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, plain_for):
+def print_setup(gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, compared_with):
+    # Everything about a comparison before its results: the test circuit, the qubits each code runs on, and what the
+    # results are compared with
     print_circuit(gate_set, num_gates, seed, mirror, shots)
     print_qubits(layouts)
-    print_compared_with(plain_for, exact_p1, skipped)
+    print_compared_with(compared_with, exact_p1, skipped)
 
 
 def print_results(runs, shots, exact_p1):
@@ -260,13 +295,16 @@ def print_sizes(circuits, exact_p1, label="Fez"):
     size_width = max(22, max(len(name) for name in circuits) + 2)
     print_table_header(f"  {'run':<{size_width}}{'gates':>8}{'2-qubit':>9}{'depth':>8}   gate counts")
     for name, circuit in circuits.items():
-        counts = " ".join(f"{gate}:{n}" for gate, n in circuit.count_ops().items() if gate != "barrier")
+        counts = " ".join(f"{gate}:{count}" for gate, count in circuit.count_ops().items() if gate != "barrier")
         print(f"  {name:<{size_width}}{circuit.size():>8}{circuit.num_nonlocal_gates():>9}{circuit.depth():>8}"
               f"   {counts}")
     if 0.35 < exact_p1 < 0.65:
         print("\nNote: the exact answer is close to 50/50, and noise tends to push results toward 50/50,")
         print("so noise is hard to see here. Try another SEED or set MIRROR = True (exact answer is then always 0).")
 
+
+# ==== Start to finish =================================================================================================
+# compare() does parts 1, 2 and 3 in order
 
 def compare(num_gates=1000, shots=1000, seed=None, gate_set="all", mirror=False, codes=DEFAULT_CODES,
             data_qubits=DEFAULT_DATA_QUBITS, ancilla_qubits=DEFAULT_ANCILLA_QUBITS,
@@ -277,24 +315,25 @@ def compare(num_gates=1000, shots=1000, seed=None, gate_set="all", mirror=False,
     # show=False skips the printing. Returns each run's error, {run: |P(1) - exact P(1)|}, e.g. for
     # "Fez noise, no correction (Fez 86)" and "Fez noise, bit-flip, Toffoli", and the no-correction run each code is
     # compared with, e.g. {"bit-flip, Toffoli": "no correction (Fez 86)"}
+
+    # 1. The test circuit and each code's version of it, placed on Fez's qubits and run on its noise simulator
     if seed is None:
         seed = random.randrange(10**6)
-    circuit = test_circuit(gate_set, num_gates, seed, mirror)
-    exact_p1 = Statevector(circuit).probabilities()[1]   # the exact answer, straight from the state: no shots or noise
-    plain = circuit.copy()
-    plain.measure_all()   # the codes add their own measurement
-    encoded, skipped = encode_all(circuit, codes)
-
+    exact_p1, plain, encoded, skipped = prepare(test_circuit(gate_set, num_gates, seed, mirror), codes)
     backend = FakeFez()
     layouts = set_layout(backend, data_qubits, ancilla_qubits, shor_data_qubits, shor_ancilla_qubits)
-    circuits, plain_for = on_fez(plain, encoded, backend, layouts, seed)
+    circuits, compared_with = on_fez(plain, encoded, backend, layouts, seed)
     runs = run_all(plain, circuits, backend, shots, seed)
 
+    # 2. Each run's error from the exact answer
+    errors = run_errors(runs, shots, exact_p1)
+
+    # 3. What ran, each run's result, and each circuit's size
     if show:
-        print_setup(gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, plain_for)
+        print_setup(gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, compared_with)
         print_results(runs, shots, exact_p1)
         print_sizes(circuits, exact_p1)
-    return {name: abs(prob_one(counts)[0] / shots - exact_p1) for name, counts in runs}, plain_for
+    return errors, compared_with
 
 
 if __name__ == "__main__":
@@ -312,7 +351,7 @@ if __name__ == "__main__":
 
     # Which Fez qubits to run on (see set_layout). The defaults are in fez_common.py
     DATA_QUBITS = DEFAULT_DATA_QUBITS                  # bit/phase-flip data q_0, q_1, q_2
-    ANCILLA_QUBITS = DEFAULT_ANCILLA_QUBITS            # bit/phase-flip ancilla a_0, a_1 (only the if-block codes use these)
+    ANCILLA_QUBITS = DEFAULT_ANCILLA_QUBITS            # bit/phase-flip ancillas a_0, a_1 (if-block codes only)
     SHOR_DATA_QUBITS = DEFAULT_SHOR_DATA_QUBITS        # Shor data q_0, ..., q_8
     SHOR_ANCILLA_QUBITS = DEFAULT_SHOR_ANCILLA_QUBITS  # Shor ancilla a_0, ..., a_7 (only "Shor, if blocks" uses these)
 

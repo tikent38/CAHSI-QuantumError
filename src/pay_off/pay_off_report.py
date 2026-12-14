@@ -3,13 +3,17 @@
 # their noise, and for each gate set and code, how many gates the code needs to pay off, with the size of its transpiled
 # circuit at that point. Nothing is simulated here: the pay-off points are read from the CSV files, and only the
 # transpiling is done again. Change what is reported in the settings block at the bottom of the file
+#
+# The file is in three parts, each under a banner: 1. collecting the data (read_all_points, backend_numbers), 2. working
+# out the results (already done when the experiment ran), 3. writing the results (the report). run(), at the bottom,
+# does them in order.
 import os
 
 import qiskit_ibm_runtime
 
 from pay_off_common import HERE, IN_A_ROW, backend_folder
 from compare_backends import backend_label, default_qubits, get_backend, noise_levels, on_backend, set_layout
-from compare_fez import encode_all, test_circuit   # in src/noisy, which importing pay_off_common puts on the path
+from compare_fez import prepare, test_circuit   # in src/noisy, which importing pay_off_common puts on the path
 from output_tools import read_csv, write_text      # in src/output_tools, the same
 
 PARITIES = ("even", "odd")
@@ -18,15 +22,32 @@ TABLE_HEADER = ["Backend", "Qubits q0, q1, q2 with noise", "Gate sequence", "Cod
                 "Transpiled depth (even / odd)"]
 
 
-# ---- The numbers in the table ----
+# ==== 1. Collecting the data ==========================================================================================
+# The pay-off points pay_off_parallel.py saved, each backend's qubits and their noise, and the size of each
+# code's circuit at its pay-off points (transpiled again here: nothing is simulated)
 
 def read_points(results_dir, backend, pick):
     # This backend's pay-off points, {(gate set, code, parity): number of gates, or None if it never paid off}, and its
     # {(shots, seed)}
     rows = read_csv(os.path.join(backend_folder(results_dir, backend, pick), "pay_off_points.csv"))
-    points = {(r["gate_set"], r["code"], r["parity"]): int(r["pays_off_at_gates"]) if r["pays_off_at_gates"] else None
-              for r in rows}
-    return points, {(r["shots"], r["seed"]) for r in rows}
+    points = {}
+    for row in rows:
+        gates = row["pays_off_at_gates"]
+        points[row["gate_set"], row["code"], row["parity"]] = int(gates) if gates else None
+    return points, {(row["shots"], row["seed"]) for row in rows}
+
+
+def read_all_points(backends, results_dir, pick):
+    # Every backend's pay-off points, {backend: points} (see read_points), and the number of shots and the seed they all
+    # ran with. The report names one of each, so they have to be the same throughout
+    points, settings = {}, set()
+    for name in backends:
+        points[name], shots_and_seed = read_points(results_dir, name, pick)
+        settings |= shots_and_seed
+    if len(settings) != 1:
+        raise ValueError(f"the results don't all have the same shots and seed: {sorted(settings)}")
+    shots, seed = settings.pop()
+    return points, shots, seed
 
 
 def transpiled_size(backend, gate_set, num_gates, code, seed, pick):
@@ -35,52 +56,71 @@ def transpiled_size(backend, gate_set, num_gates, code, seed, pick):
     # paid off
     if num_gates is None:
         return None
-    circuit = test_circuit(gate_set, num_gates, seed, False)
-    plain = circuit.copy()
-    plain.measure_all()
-    encoded, skipped = encode_all(circuit, [code])
+    _, plain, encoded, skipped = prepare(test_circuit(gate_set, num_gates, seed, False), [code])
     circuits, _ = on_backend(plain, encoded, skipped, backend, set_layout(backend, pick=pick), seed)
     return circuits[code].size(), circuits[code].depth()
 
 
-# ---- The text in the table ----
+def backend_numbers(name, points, seed, gate_sets, codes, pick):
+    # Everything the table shows for one backend: its name, its data qubits and their noise (compare_backends.py's
+    # noise_levels), and for each gate set and code, the pay-off points (even, odd) and the code's transpiled (gates,
+    # depth) at each
+    backend = get_backend(name)
+    cells = {}
+    for gate_set in gate_sets:
+        for code in codes:
+            pays_off_at = [points[gate_set, code, parity] for parity in PARITIES]
+            cells[gate_set, code] = pays_off_at, [transpiled_size(backend, gate_set, num_gates, code, seed, pick)
+                                                  for num_gates in pays_off_at]
+    return dict(label=backend_label(backend), data=default_qubits(backend, pick)["data"], noise=noise_levels(name),
+                cells=cells)
 
-def small(error):
+
+# ==== 2. Working out the results ======================================================================================
+# Done when the experiment ran: the pay-off points come from pay_off_common.py's update_pay_offs
+
+
+# ==== 3. Writing the results ==========================================================================================
+# The report: the notes above its table, and the table's rows
+
+def small_error_text(error):
     # A gate error, as x 10^-3
     return f"{error * 1e3:.2f}"
 
 
-def big(error):
+def large_error_text(error):
     # A readout or 2-qubit gate error, as x 10^-3, which can be 10 or more
     error *= 1e3
     return f"{error:.1f}" if error >= 10 else f"{error:.2f}"
 
 
-def noise_text(name, data):
-    # Each data qubit's noise, then the 2-qubit gate error on q0-q1 and q0-q2
-    levels, links = noise_levels(name)
-    qubits = "; ".join(f"**{q}**: {small(levels[q][0])} / {small(levels[q][1])} / {big(levels[q][2])}" for q in data)
-    return f"{qubits}; 2q: " + ", ".join(big(links[tuple(sorted((data[0], q)))]) for q in data[1:])
+def noise_text(noise, data):
+    # Each data qubit's noise, then the 2-qubit gate error on q0-q1 and q0-q2. noise: noise_levels' (qubits, links)
+    levels, links = noise
+    qubits = "; ".join(f"**{q}**: {small_error_text(levels[q][0])} / {small_error_text(levels[q][1])} / "
+                       f"{large_error_text(levels[q][2])}" for q in data)
+    return f"{qubits}; 2q: " + ", ".join(large_error_text(links[tuple(sorted((data[0], q)))]) for q in data[1:])
 
 
 def table_row(cells):
+    # One row of a Markdown table
     return "| " + " | ".join(cells) + " |"
 
 
-def backend_rows(name, points, seed, gate_sets, codes, max_gates, pick):
-    # The table's rows for one backend. The backend and each gate set are only named on their first row
-    backend = get_backend(name)
-    first_cells = [f"**{backend_label(backend)}**", noise_text(name, default_qubits(backend, pick)["data"])]
+def backend_rows(numbers, gate_sets, codes, max_gates):
+    # The table's rows for one backend, from backend_numbers. The backend and each gate set are only named on their
+    # first row
+    first_cells = [f"**{numbers['label']}**", noise_text(numbers["noise"], numbers["data"])]
     rows = []
     for gate_set, gate_label in gate_sets.items():
         gate_cell = gate_label
         for code, code_label in codes.items():
-            found = [points[gate_set, code, parity] for parity in PARITIES]
-            sizes = [transpiled_size(backend, gate_set, n, code, seed, pick) for n in found]
+            pays_off_at, sizes = numbers["cells"][gate_set, code]
             rows.append(table_row([first_cells[0], first_cells[1], gate_cell, code_label,
-                                   " / ".join(f">{max_gates}" if n is None else str(n) for n in found),
-                                   " / ".join("—" if s is None else str(s[0]) for s in sizes),
-                                   " / ".join("—" if s is None else str(s[1]) for s in sizes)]))
+                                   " / ".join(f">{max_gates}" if num_gates is None else str(num_gates)
+                                              for num_gates in pays_off_at),
+                                   " / ".join("—" if size is None else str(size[0]) for size in sizes),
+                                   " / ".join("—" if size is None else str(size[1]) for size in sizes)]))
             first_cells, gate_cell = ["", ""], ""
     return rows
 
@@ -107,24 +147,24 @@ def notes_text(max_gates, shots, seed):
     ]
 
 
-# ---- Running ----
+# ==== Start to finish =================================================================================================
+# run() collects the data and writes the report
 
 def run(backends, gate_sets, codes, results_dir, max_gates, pick, report_file):
     # Writes the report. gate_sets and codes: {key in the CSV files: name in the table}
-    points = {}
-    settings = set()
-    for name in backends:
-        points[name], found = read_points(results_dir, name, pick)
-        settings |= found
-    if len(settings) != 1:   # the report names one number of shots and one seed, so they have to be the same throughout
-        raise ValueError(f"the results don't all have the same shots and seed: {sorted(settings)}")
-    shots, seed = settings.pop()
 
+    # 1. The pay-off points, then each backend's qubits and their noise, and the codes' circuit sizes at those points
+    points, shots, seed = read_all_points(backends, results_dir, pick)
+    numbers = {}
+    for name in backends:
+        numbers[name] = backend_numbers(name, points[name], int(seed), gate_sets, codes, pick)
+        print(f"done: {name}", flush=True)
+
+    # 3. The report
     lines = ["# Gate counts where each code pays off", ""] + notes_text(max_gates, shots, seed) + [""]
     lines += [table_row(TABLE_HEADER), table_row(["---"] * len(TABLE_HEADER)).replace(" ", "")]
     for name in backends:
-        lines += backend_rows(name, points[name], int(seed), gate_sets, codes, max_gates, pick)
-        print(f"done: {name}", flush=True)
+        lines += backend_rows(numbers[name], gate_sets, codes, max_gates)
     write_text(report_file, "\n".join(lines) + "\n")
 
 

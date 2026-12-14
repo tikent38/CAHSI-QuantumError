@@ -5,6 +5,10 @@
 # experiments to run (see Experiment), with which codes, and hold the settings.
 # pay_off_parallel.py runs pay_off.py's experiments through run() here, one process each, and pay_off_report.py reads
 # the CSV files this writes (see backend_folder for where they go)
+#
+# The file is in three parts, each under a banner: 1. running the experiment (find_pay_off), 2. working out the results
+# (update_pay_offs, the pay-off rule), 3. writing the results (the printed table, the plots and the CSV files). run(),
+# at the bottom, does them in order.
 import os
 import sys
 from typing import Callable, NamedTuple
@@ -40,15 +44,73 @@ class Experiment(NamedTuple):
     note: str = ""      # added to the plot's x axis label, e.g. how the circuit was padded
 
 
-# ---- Small helpers ----
+# ==== 1. Running the experiment =======================================================================================
+# Counting up through numbers of gates of each experiment's circuit on the backend's noise simulator
+# (compare_backends.py's compare), until every code has paid off
+
+def errors_at(experiment, num_gates, codes, backend, label, shots, seed, data_qubits, pick):
+    # One step of the count: compare_backends' errors at num_gates gates of experiment's circuit, as {run: error} for
+    # the runs on the backend's noise (named without the "<backend> noise, " at the start), and the no-correction run
+    # each code is compared with. label is the backend's name in the names of the runs, e.g. "Fez"
+    errors_now, compared_with = compare(backend=backend, shots=shots, seed=seed, codes=codes,
+                                        data_qubits=data_qubits, pick=pick, show=False,
+                                        **experiment.options(num_gates, seed))
+    missing = [code for code in codes if code not in compared_with]
+    if missing:   # compare_backends skipped them: the backend or circuit can't run them
+        raise ValueError(f"{', '.join(missing)} can't run on {label} with {experiment.title}; take it out of "
+                         f"CODES (compare_backends.py with BACKEND = \"{backend}\" prints why)")
+    return ({run.removeprefix(f"{label} noise, "): error for run, error in errors_now.items() if run != "no noise"},
+            compared_with)
+
+
+def find_pay_off(experiment, first, codes, backend, max_gates, shots, seed, data_qubits, pick):
+    # Runs compare_backends on backend at first, first + step, first + 2 * step, ... gates of experiment's circuit
+    # until every code has paid off (see update_pay_offs) or max_gates is passed, printing one row per number of gates.
+    # Returns the numbers of gates run, {run: [error at each]}, the pay-off points {code: first number of gates of the
+    # winning run, or None}, and the no-correction run each code is compared with
+    label = backend_label(get_backend(backend))
+    gate_counts, errors, pays_off_at = [], {}, {code: None for code in codes}
+    streak = {code: 0 for code in codes}   # how many times in a row each code has beaten no correction
+    num_gates = first
+    while num_gates <= max_gates and None in pays_off_at.values():
+        errors_now, compared_with = errors_at(experiment, num_gates, codes, backend, label, shots, seed, data_qubits,
+                                              pick)
+        width = max(24, max(len(run) for run in errors_now) + 2)   # columns grow to fit longer backend names
+        if not errors:   # the first number of gates: print the table's header
+            print_table_header(f"{'gates':>8}" + "".join(f"{run:>{width}}" for run in errors_now))
+        gate_counts.append(num_gates)
+        for run, error in errors_now.items():
+            errors.setdefault(run, []).append(error)
+        update_pay_offs(pays_off_at, streak, errors_now, compared_with, num_gates, experiment.step)
+        print(f"{num_gates:>8}" + "".join(f"{error:>{width}.4f}" for error in errors_now.values()), flush=True)
+        num_gates += experiment.step
+    return gate_counts, errors, pays_off_at, compared_with
+
+
+# ==== 2. Working out the results ======================================================================================
+# The pay-off rule: when a code counts as having paid off
+
+def update_pay_offs(pays_off_at, streak, errors_now, compared_with, num_gates, step):
+    # The pay-off rule, after one more number of gates (num_gates, step more than the one before): each code's streak
+    # of wins over no correction grows, or goes back to 0, and a code pays off at the first number of gates of its first
+    # streak of IN_A_ROW wins. Changes pays_off_at and streak
+    for code in streak:
+        streak[code] = streak[code] + 1 if errors_now[code] < errors_now[compared_with[code]] else 0
+        if pays_off_at[code] is None and streak[code] == IN_A_ROW:
+            pays_off_at[code] = num_gates - step * (IN_A_ROW - 1)
+
+
+# ==== 3. Writing the results ==========================================================================================
+# The printed table, a plot for each experiment, and the CSV files, all in a folder for each backend
 
 def gate_set_label(gate_set):
     # e.g. 'gate set "repeat" (X, Y, Z)'
-    return f'gate set "{gate_set}" ({", ".join(g.upper() for g in GATE_SETS[gate_set][1])})'
+    return f'gate set "{gate_set}" ({", ".join(gate.upper() for gate in GATE_SETS[gate_set][1])})'
 
 
-def pay_off_text(n, max_gates):
-    return f"never, up to {max_gates} gates" if n is None else f"{n} gates"
+def pay_off_text(num_gates, max_gates):
+    # Where a code pays off, in words ("never, up to N gates" if it didn't by max_gates)
+    return f"never, up to {max_gates} gates" if num_gates is None else f"{num_gates} gates"
 
 
 def backend_folder(base, backend, pick):
@@ -58,42 +120,6 @@ def backend_folder(base, backend, pick):
     return os.path.join(base, backend, "best") if pick == "best" and backend != "fez" else os.path.join(base, backend)
 
 
-# ---- Finding the pay-off points ----
-
-def find_pay_off(experiment, first, codes, backend, max_gates, shots, seed, data_qubits, pick):
-    # Runs compare_backends on backend at first, first + step, first + 2 * step, ... gates of experiment's circuit
-    # until every code has paid off (beaten no correction IN_A_ROW times in a row) or max_gates is passed, printing
-    # one row per number of gates. Returns the numbers of gates run, {run: [error at each]}, the pay-off points {code:
-    # first number of gates of the winning run, or None}, and the no-correction run each code is compared with
-    label = backend_label(get_backend(backend))
-    ns, errors, found = [], {}, {code: None for code in codes}
-    streak = {code: 0 for code in codes}   # how many times in a row each code has beaten no correction
-    n = first
-    while n <= max_gates and None in found.values():
-        result, plain_for = compare(backend=backend, shots=shots, seed=seed, codes=codes, data_qubits=data_qubits,
-                                    pick=pick, show=False, **experiment.options(n, seed))
-        missing = [code for code in codes if code not in plain_for]
-        if missing:   # compare_backends skipped them: the backend or circuit can't run them
-            raise ValueError(f"{', '.join(missing)} can't run on {label} with {experiment.title}; take it out of "
-                             f"CODES (compare_backends.py with BACKEND = \"{backend}\" prints why)")
-        result = {run.removeprefix(f"{label} noise, "): error for run, error in result.items() if run != "no noise"}
-        width = max(24, max(len(run) for run in result) + 2)   # columns grow to fit longer backend names
-        if not errors:   # the first number of gates: print the table's header
-            print_table_header(f"{'gates':>8}" + "".join(f"{run:>{width}}" for run in result))
-        ns.append(n)
-        for run, error in result.items():
-            errors.setdefault(run, []).append(error)
-        for code in codes:
-            streak[code] = streak[code] + 1 if result[code] < result[plain_for[code]] else 0
-            if found[code] is None and streak[code] == IN_A_ROW:
-                found[code] = n - experiment.step * (IN_A_ROW - 1)
-        print(f"{n:>8}" + "".join(f"{error:>{width}.4f}" for error in result.values()), flush=True)
-        n += experiment.step
-    return ns, errors, found, plain_for
-
-
-# ---- Printing and plots ----
-
 def print_pay_offs(points, codes, max_gates, label):
     # A table of how many gates each code needs to pay off: one row per experiment (and sweep), one column per code.
     # points: {row name: {code: pay-off point or None}}
@@ -101,8 +127,19 @@ def print_pay_offs(points, codes, max_gates, label):
           "times in a row):")
     width = max(len(name) for name in points) + 2
     print_table_header(f"  {'':<{width}}" + "".join(f"{code:<26}" for code in codes))
-    for name, found in points.items():
-        print(f"  {name:<{width}}" + "".join(f"{pay_off_text(found[code], max_gates):<26}" for code in codes))
+    for name, pays_off_at in points.items():
+        print(f"  {name:<{width}}" + "".join(f"{pay_off_text(pays_off_at[code], max_gates):<26}" for code in codes))
+
+
+def pay_off_table(results):
+    # print_pay_offs' rows, {row name: {code: pay-off point or None}}: one per experiment, or one per sweep when an
+    # experiment has more than one (e.g. "x, even"). results: run()'s
+    table = {}
+    for experiment, sweeps in results:
+        several = len(experiment.starts) > 1
+        for sweep, (_, _, pays_off_at, _) in sweeps.items():
+            table[experiment.name + (f", {sweep}" if several else "")] = pays_off_at
+    return table
 
 
 def plot(experiment, sweeps, max_gates, shots, label, path, like_fez=False):
@@ -117,14 +154,14 @@ def plot(experiment, sweeps, max_gates, shots, label, path, like_fez=False):
     several = len(sweeps) > 1
 
     fig, ax = plt.subplots(figsize=(11, 6))
-    for sweep, (ns, errors, found) in sweeps.items():
+    for sweep, (gate_counts, errors, pays_off_at) in sweeps.items():
         for run, run_errors in errors.items():
             legend = run + (f", {sweep}" if several else "")
-            if run in found:
-                legend += ": pays off at " + pay_off_text(found[run], max_gates)
-                if found[run] is not None:
-                    ax.axvline(found[run], color=colors[run], ls=":", lw=1.2)
-            ax.plot(ns, run_errors, styles[sweep][0], color=colors[run], lw=2, label=legend)
+            if run in pays_off_at:
+                legend += ": pays off at " + pay_off_text(pays_off_at[run], max_gates)
+                if pays_off_at[run] is not None:
+                    ax.axvline(pays_off_at[run], color=colors[run], ls=":", lw=1.2)
+            ax.plot(gate_counts, run_errors, styles[sweep][0], color=colors[run], lw=2, label=legend)
     ax.set_title(f"{experiment.title} on {label} noise: error with and without correction ({shots} shots)"
                  + ("\non qubits matched to Fez's noise" if like_fez else ""), color=INK)
     notes = [experiment.note, several and ", ".join(f"{styles[sweep][1]} = {sweep}" for sweep in sweeps)]
@@ -135,7 +172,28 @@ def plot(experiment, sweeps, max_gates, shots, label, path, like_fez=False):
     save_plot(fig, path)
 
 
-# ---- Running ----
+def write_csvs(folder, results, codes, shots, seed, csv_name, sweep_column):
+    # <csv_name>.csv, every error: one row per experiment (and sweep), number of gates and run. <csv_name>_points.csv:
+    # one row per experiment (and sweep) and code, with its pay-off point. Each row starts with the experiment's own
+    # columns, then the sweep's name in a column named sweep_column if there is one. results: run()'s
+    rows, point_rows = [], []
+    for experiment, sweeps in results:
+        for sweep, (gate_counts, errors, pays_off_at, compared_with) in sweeps.items():
+            columns = list(experiment.columns.values()) + ([sweep] if sweep_column else [])
+            for i, num_gates in enumerate(gate_counts):
+                for run in errors:
+                    rows.append(columns + [num_gates, run, shots, seed, round(errors[run][i], 6)])
+            for code in codes:
+                point_rows.append(columns + [code, compared_with[code], shots, seed,
+                                             "" if pays_off_at[code] is None else pays_off_at[code]])
+    columns = list(results[0][0].columns) + ([sweep_column] if sweep_column else [])
+    write_csv(os.path.join(folder, f"{csv_name}.csv"), columns + ["gates", "run", "shots", "seed", "error"], rows)
+    write_csv(os.path.join(folder, f"{csv_name}_points.csv"),
+              columns + ["code", "compared_with", "shots", "seed", "pays_off_at_gates"], point_rows)
+
+
+# ==== Start to finish =================================================================================================
+# run() does parts 1, 2 and 3 in order on one backend; run_backends() runs it on one backend after another
 
 def run(experiments, codes, backend="fez", max_gates=500, shots=1000, seed=3, data_qubits=None, pick="best",
         csv_dir=None, plot_dir=None, csv_name="pay_off", sweep_column=None):
@@ -150,44 +208,38 @@ def run(experiments, codes, backend="fez", max_gates=500, shots=1000, seed=3, da
     # of the CSV column saying which sweep a row is from (e.g. "parity"), or None to leave it out
     backend = short_name(backend)
     label = backend_label(get_backend(backend))
-    small = set_layout(get_backend(backend), data_qubits, pick=pick)["bit/phase-flip"]
-    data = small[:3] if small else None   # the qubits q_0, q_1, q_2 run on, to print
+    layout = set_layout(get_backend(backend), data_qubits, pick=pick)["bit/phase-flip"]
+    data_used = layout[:3] if layout else None   # the qubits q_0, q_1, q_2 run on, to print
     like_fez = pick == "like fez"
-    if like_fez and data and backend != "fez" and data_qubits is None:
-        print_match(get_backend(backend), data)
-    rows, point_rows, points = [], [], {}
+    if like_fez and data_used and backend != "fez" and data_qubits is None:
+        print_match(get_backend(backend), data_used)
+
+    # 1 and 2. Each experiment's sweeps, each counted up until every code pays off. Each experiment is plotted (3) as
+    # soon as it is done, so a long run leaves its plots behind as it goes
+    results = []   # [(experiment, {sweep: (numbers of gates, {run: [errors]}, pay-off points, compared with)})]
     for experiment in experiments:
-        print(f"\n{experiment.title}, {shots} shots, seed {seed}, {label} qubits {data}. Error = |P(1) - exact P(1)| on {label} "
-              "noise")
+        print(f"\n{experiment.title}, {shots} shots, seed {seed}, {label} qubits {data_used}. Error = "
+              f"|P(1) - exact P(1)| on {label} noise")
         sweeps, several = {}, len(experiment.starts) > 1
         for sweep, first in experiment.starts.items():
             print(f"\n{experiment.name}, {sweep}:" if several else "")
-            ns, errors, found, plain_for = find_pay_off(experiment, first, codes, backend, max_gates, shots, seed,
-                                                        data_qubits, pick)
-            sweeps[sweep] = ns, errors, found
-            points[experiment.name + (f", {sweep}" if several else "")] = found
-            columns = list(experiment.columns.values()) + ([sweep] if sweep_column else [])
-            rows += [columns + [n, run, shots, seed, round(errors[run][i], 6)]
-                     for i, n in enumerate(ns) for run in errors]
-            point_rows += [columns + [code, plain_for[code], shots, seed, "" if found[code] is None else found[code]]
-                           for code in codes]
+            sweeps[sweep] = find_pay_off(experiment, first, codes, backend, max_gates, shots, seed, data_qubits, pick)
+        results.append((experiment, sweeps))
         if plot_dir:
-            plot(experiment, sweeps, max_gates, shots, label,
+            plot(experiment, {sweep: found[:3] for sweep, found in sweeps.items()}, max_gates, shots, label,
                  os.path.join(backend_folder(plot_dir, backend, pick), experiment.file + ".png"), like_fez)
-    print_pay_offs(points, codes, max_gates, label)
+
+    # 3. The table of pay-off points, and the CSV files
+    print_pay_offs(pay_off_table(results), codes, max_gates, label)
     if csv_dir:
-        folder = backend_folder(csv_dir, backend, pick)
-        columns = list(experiments[0].columns) + ([sweep_column] if sweep_column else [])
-        write_csv(os.path.join(folder, f"{csv_name}.csv"), columns + ["gates", "run", "shots", "seed", "error"], rows)
-        write_csv(os.path.join(folder, f"{csv_name}_points.csv"),
-                  columns + ["code", "compared_with", "shots", "seed", "pays_off_at_gates"], point_rows)
+        write_csvs(backend_folder(csv_dir, backend, pick), results, codes, shots, seed, csv_name, sweep_column)
 
 
 def run_backends(backends, experiments, **options):
     # run() on each backend in backends, one after another (options are run's other arguments). A backend that can't
     # run (e.g. a code it can't run) is skipped with the reason, and the loop goes on to the next one. The names are
     # checked before the first run, so a typo doesn't stop the loop hours in
-    backends = [short_name(b) for b in backends]
+    backends = [short_name(backend) for backend in backends]
     finished, skipped = [], {}
     for i, backend in enumerate(backends, 1):
         print(f"\n{'=' * 40} {backend_label(get_backend(backend))} ({i} of {len(backends)}) {'=' * 40}")

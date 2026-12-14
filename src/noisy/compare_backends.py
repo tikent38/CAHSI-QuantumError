@@ -3,6 +3,10 @@
 # circuit on that backend's noise simulator with no correction and with each error-correction code, and prints how far
 # each result is from the exact answer and how big each circuit is once it is on the backend.
 # Change the experiment, and which backend it runs on, in the settings block at the bottom of the file
+#
+# The file is in three parts, each under a banner: 1. running the experiment (picking the backend's qubits and putting
+# the circuits on it; compare_fez.py runs them), 2. working out the results (compare_fez.py's run_errors), 3. writing
+# the results (printing). compare(), at the bottom, does them in order.
 import math
 import random
 from collections import deque
@@ -10,22 +14,22 @@ from functools import cache
 from itertools import combinations
 
 from qiskit.circuit import Gate
-from qiskit.quantum_info import PTM, Statevector, average_gate_fidelity
+from qiskit.quantum_info import PTM, average_gate_fidelity
 from qiskit_aer.noise.device import basic_device_gate_errors, basic_device_readout_errors
 from qiskit_ibm_runtime.fake_provider import FakeProviderForBackendV2
 
-# Reuse the test circuits, the codes, and the steps that transpile, run and print the circuits from compare_fez.py, so
-# the only difference is the backend and how its qubits are picked. CODES and GATE_SETS aren't used in this file: the
-# settings at the bottom name their keys, and src/pay_off imports GATE_SETS from here
-from compare_fez import (CODES, DEFAULT_CODES, GATE_SETS, code_layout, encode_all, layout_for, print_circuit,
-                         print_compared_with, print_qubits, print_results, print_sizes, run_all, test_circuit,
-                         transpile_all)
+# Reuse the test circuits, the codes, and the steps that prepare, transpile, run and print the circuits from
+# compare_fez.py, so the only difference is the backend and how its qubits are picked. CODES and GATE_SETS aren't used
+# in this file: the settings at the bottom name their keys, and src/pay_off imports GATE_SETS from here
+from compare_fez import (CODES, DEFAULT_CODES, GATE_SETS, code_layout, layout_for, prepare, print_circuit,
+                         print_compared_with, print_qubits, print_results, print_sizes, run_all, run_errors,
+                         test_circuit, transpile_all)
 from fez_common import (DEFAULT_ANCILLA_QUBITS, DEFAULT_DATA_QUBITS, DEFAULT_SHOR_ANCILLA_QUBITS,
-                        DEFAULT_SHOR_DATA_QUBITS, prob_one, working_target)
+                        DEFAULT_SHOR_DATA_QUBITS, working_target)
 
 # Every backend compare() can run on, by its short name (e.g. "fez", "torino", "brisbane"): the fake IBM backends in
 # qiskit_ibm_runtime, which are copies of real IBM machines with their wiring and noise
-BACKENDS = sorted(b.name.removeprefix("fake_") for b in FakeProviderForBackendV2().backends())
+BACKENDS = sorted(backend.name.removeprefix("fake_") for backend in FakeProviderForBackendV2().backends())
 # How compare() picks a backend's qubits when it isn't told which to use (on Fez both give the fez_common.py defaults):
 #   "best"      the backend's least noisy qubits (see auto_qubits)
 #   "like fez"  the qubits whose noise is closest to the Fez defaults, wired the same way (see matched_qubits), so
@@ -36,6 +40,10 @@ PICKS = ("best", "like fez")
 # matrix for the circuits with no if blocks, working out the exact probabilities and sampling every shot from them
 SIMULATION_METHOD = "statevector"
 
+
+# ==== 1. Running the experiment =======================================================================================
+# What compare_fez.py does differently on another backend: getting the backend, picking its qubits, and putting
+# the circuits on it. The test circuit, the codes and running them are compare_fez.py's
 
 # ---- The backend ----
 
@@ -57,11 +65,11 @@ def backend_label(backend):
     return backend.name.removeprefix("fake_").capitalize()
 
 
-# ---- Picking the qubits ----
+# ---- Picking its least noisy qubits ----
 # The backend's wiring and error rates are read from working_target (in fez_common.py), which leaves out its broken
 # connections
 
-def gates(target, num_qubits):
+def gate_errors(target, num_qubits):
     # The backend's gates that act on num_qubits qubits, as {name: {qubits: error}} (measure and reset aren't gates)
     found = {}
     for name in target.operation_names:
@@ -75,17 +83,17 @@ def qubit_error(target, q):
     # How bad a qubit is: its readout error plus its worst 1-qubit gate error (rz has none, it is done in software)
     measure = target["measure"].get((q,)) if "measure" in target.operation_names else None
     readout = (measure.error or 0) if measure is not None else 0
-    return readout + max((errors[(q,)] for errors in gates(target, 1).values() if (q,) in errors), default=0)
+    return readout + max((errors[(q,)] for errors in gate_errors(target, 1).values() if (q,) in errors), default=0)
 
 
 def wiring(target):
     # Every working connection, as {qubit: {neighbour: error of the 2-qubit gate between them}}. Either direction
     # counts, and when a pair has more than one 2-qubit gate (e.g. Cairo's CX and ECR) the better one counts
     graph = {}
-    for errors in gates(target, 2).values():
-        for (a, b), error in errors.items():
-            for q, n in ((a, b), (b, a)):
-                graph.setdefault(q, {})[n] = min(error, graph.get(q, {}).get(n, 1))
+    for errors in gate_errors(target, 2).values():
+        for (qubit_a, qubit_b), error in errors.items():
+            for qubit, neighbour in ((qubit_a, qubit_b), (qubit_b, qubit_a)):
+                graph.setdefault(qubit, {})[neighbour] = min(error, graph.get(qubit, {}).get(neighbour, 1))
     return graph
 
 
@@ -95,10 +103,10 @@ def nearest(graph, error, sources, k, used):
     distance, queue = {q: 0 for q in sources}, deque(sources)
     while queue:
         q = queue.popleft()
-        for n in graph[q]:
-            if n not in distance:
-                distance[n] = distance[q] + 1
-                queue.append(n)
+        for neighbour in graph[q]:
+            if neighbour not in distance:
+                distance[neighbour] = distance[q] + 1
+                queue.append(neighbour)
     picked = sorted((q for q in distance if q not in used), key=lambda q: (distance[q], error[q]))[:k]
     used.update(picked)
     return picked
@@ -109,9 +117,9 @@ def grow(graph, error, start, k, used):
     # at a dead end, the closest unused qubit. Adds them to used
     picked, last = [], start
     while len(picked) < k:
-        free = [n for n in graph[last] if n not in used]
+        free = [neighbour for neighbour in graph[last] if neighbour not in used]
         if free:
-            last = min(free, key=lambda n: error[n] + graph[last][n])
+            last = min(free, key=lambda neighbour: error[neighbour] + graph[last][neighbour])
             used.add(last)
         else:
             closest = nearest(graph, error, [start] + picked, 1, used)
@@ -134,11 +142,16 @@ def auto_qubits(backend):
     target = working_target(backend)
     graph = wiring(target)
     error = {q: qubit_error(target, q) for q in graph}
-    centres = [(error[q] + sum(error[n] + graph[q][n] for n in pair), q, pair)
-               for q in graph for pair in combinations(sorted(graph[q]), 2)]
-    if not centres:
+    # Every qubit with two of its neighbours, as (total error of the three qubits and their two connections, the
+    # middle qubit, its two neighbours). The one with the smallest total wins
+    lines = []
+    for middle in graph:
+        for ends in combinations(sorted(graph[middle]), 2):
+            total = error[middle] + sum(error[end] + graph[middle][end] for end in ends)
+            lines.append((total, middle, ends))
+    if not lines:
         return dict(data=None, ancillas=None, shor_data=None, shor_ancillas=None)
-    _, q0, (q1, q2) = min(centres)
+    _, q0, (q1, q2) = min(lines)
     data = (q0, q1, q2)
     ancillas = tuple(nearest(graph, error, data, 2, set(data)))
 
@@ -177,7 +190,7 @@ def noise_levels(name):
         pair = tuple(sorted(qargs))
         if qargs[1] in graph.get(qargs[0], {}) and (gate, pair) not in links:   # one direction of each pair is enough
             links[gate, pair] = 1 - average_gate_fidelity(err.to_quantumchannel())
-    x_errors = next(one[g] for g in ("x", "u3", "sx", "u2") if g in one)
+    x_errors = next(one[gate] for gate in ("x", "u3", "sx", "u2") if gate in one)
     qubits = {}
     for q in graph:
         # The X gate's error as a Pauli transfer matrix: its diagonal says how much of X, Y and Z survives, so
@@ -193,7 +206,7 @@ def noise_levels(name):
 def mismatch(levels, fez_levels):
     # How different two qubits' (or connections') noise numbers are: how many times bigger one is than the other, on a
     # log scale (|ln(a / b)|), added up over the numbers. Twice as noisy counts the same as half as noisy
-    return sum(abs(math.log(max(a, FLOOR) / max(b, FLOOR))) for a, b in zip(levels, fez_levels))
+    return sum(abs(math.log(max(level, FLOOR) / max(fez_level, FLOOR))) for level, fez_level in zip(levels, fez_levels))
 
 
 def fez_tree(qubits, graph):
@@ -201,34 +214,39 @@ def fez_tree(qubits, graph):
     # where in the tree each of qubits is. A qubit not wired to an earlier one is joined to them along the shortest
     # path on Fez, and the qubits on that path go in the tree too, so it ends up as far from them as on Fez (e.g. the
     # bit/phase-flip ancilla 108, which is joined to ancilla 97 through 107)
-    tree, at = [(qubits[0], None)], {qubits[0]: 0}
+    tree, position = [(qubits[0], None)], {qubits[0]: 0}   # position: {Fez qubit: its index in tree}
     for q in qubits[1:]:
-        back, queue = {s: None for s in at}, deque(at)
-        while q not in back:   # breadth-first from the tree's qubits until q is reached
-            a = queue.popleft()
-            for n in graph[a]:
-                if n not in back:
-                    back[n] = a
-                    queue.append(n)
+        # Search outwards from the qubits already in the tree (breadth-first) until q is reached, remembering which
+        # qubit each one was reached from
+        came_from, queue = {in_tree: None for in_tree in position}, deque(position)
+        while q not in came_from:
+            current = queue.popleft()
+            for neighbour in graph[current]:
+                if neighbour not in came_from:
+                    came_from[neighbour] = current
+                    queue.append(neighbour)
+        # Walk back from q to the tree, then add the qubits on that path in order, each wired to the one before
         path = [q]
-        while back[path[-1]] is not None:
-            path.append(back[path[-1]])
+        while came_from[path[-1]] is not None:
+            path.append(came_from[path[-1]])
         for prev, nxt in zip(path[::-1], path[::-1][1:]):
-            at[nxt] = len(tree)
-            tree.append((nxt, at[prev]))
-    return tree, [at[q] for q in qubits]
+            position[nxt] = len(tree)
+            tree.append((nxt, position[prev]))
+    return tree, [position[q] for q in qubits]
 
 
 def placements(tree, graph, cost, start=()):
     # Every way to put tree's qubits on the backend's qubits, each used once and each wired to the one its parent is
     # on, as [(total mismatch, (backend qubit for each tree qubit))]. start: the first part, already placed, to extend.
     # cost(i, q, parent_q) is the mismatch of putting tree qubit i on backend qubit q, next to parent_q
-    found = []
+    ways = []
 
     def place(placed, total):
+        # Place the next tree qubit on every backend qubit it can go on (wired to where its parent went, and not
+        # used yet), then the one after that, and so on: every finished placement is one way
         i = len(placed)
         if i == len(tree):
-            found.append((total, tuple(placed)))
+            ways.append((total, tuple(placed)))
             return
         parent = tree[i][1]
         for q in (graph if parent is None else graph[placed[parent]]):
@@ -237,7 +255,7 @@ def placements(tree, graph, cost, start=()):
                 place(placed + [q], total + cost(i, q, parent_q))
 
     place(list(start), 0)
-    return found
+    return ways
 
 
 @cache
@@ -250,14 +268,18 @@ def matched_qubits(name):
     fez_levels, fez_links = noise_levels("fez")
     levels, links = noise_levels(name)
     fez_graph = wiring(working_target(get_backend("fez")))
-    graph = {q: [n for n in ns if n in levels] for q, ns in wiring(working_target(get_backend(name))).items()
-             if q in levels}
+    # The backend's wiring, without the qubits noise_levels has no numbers for
+    backend_wiring = wiring(working_target(get_backend(name)))
+    graph = {q: [neighbour for neighbour in neighbours if neighbour in levels]
+             for q, neighbours in backend_wiring.items() if q in levels}
     picked = {}
     for role, data, ancillas in (("", DEFAULT_DATA_QUBITS, DEFAULT_ANCILLA_QUBITS),
                                  ("shor_", DEFAULT_SHOR_DATA_QUBITS, DEFAULT_SHOR_ANCILLA_QUBITS)):
-        tree, at = fez_tree(data + ancillas, fez_graph)
+        tree, index_in_tree = fez_tree(data + ancillas, fez_graph)
 
         def cost(i, q, parent_q):
+            # How badly backend qubit q matches tree qubit i's Fez qubit, plus how badly the connection from q to
+            # parent_q (where i's parent went) matches the Fez connection between them
             fez_q, parent = tree[i]
             total = mismatch(levels[q], fez_levels[fez_q])
             if parent_q is not None:
@@ -265,20 +287,29 @@ def matched_qubits(name):
                 total += mismatch([links[tuple(sorted((q, parent_q)))]], [fez_links[fez_pair]])
             return total
 
-        firsts = sorted(placements(tree[:at[len(data) - 1] + 1], graph, cost))   # the data qubits, best first
-        best = None
-        for _, first in firsts:
-            rest = placements(tree, graph, cost, start=first)
-            if rest:
-                best = min(rest)[1]
-                break
-        if best is None and firsts:   # no room for the ancillas anywhere: keep the best data qubits
-            best = firsts[0][1]
-        picked[role + "data"] = tuple(best[i] for i in at[:len(data)]) if best else None
-        picked[role + "ancillas"] = (tuple(best[i] for i in at[len(data):])
+        # The data qubits come first in the tree, so the tree up to the last of them is all they need
+        data_part = tree[:index_in_tree[len(data) - 1] + 1]
+        best = best_placement(tree, data_part, graph, cost)
+        picked[role + "data"] = tuple(best[i] for i in index_in_tree[:len(data)]) if best else None
+        picked[role + "ancillas"] = (tuple(best[i] for i in index_in_tree[len(data):])
                                      if best and len(best) == len(tree) else None)
     return picked
 
+
+def best_placement(tree, data_part, graph, cost):
+    # The best way to put tree on the backend's qubits (see placements), data qubits first: the best placement of
+    # data_part (the data qubits) that the rest of the tree (the ancillas) still fits around, then the best way to fit
+    # them. If they fit around none, the best placement of the data qubits alone, which is shorter than tree; None if
+    # the data qubits don't fit either
+    data_ways = sorted(placements(data_part, graph, cost))   # best first
+    for _, data_way in data_ways:
+        whole_ways = placements(tree, graph, cost, start=data_way)
+        if whole_ways:
+            return min(whole_ways)[1]
+    return data_ways[0][1] if data_ways else None
+
+
+# ---- Which qubits each code runs on ----
 
 def default_qubits(backend, pick="best"):
     # The qubits each role runs on when compare() isn't told: on Fez, the ones picked by hand in fez_common.py (so the
@@ -301,7 +332,8 @@ def set_layout(backend, data=None, ancillas=None, shor_data=None, shor_ancillas=
     # A layout is None when the backend has no qubits for that code, and only the data qubits when it has no ancillas
     # for it (see compare_fez.py's code_layout). "no correction" is the qubit the circuit runs on when no code is run
     picked = default_qubits(backend, pick)
-    data, ancillas = picked["data"] if data is None else data, picked["ancillas"] if ancillas is None else ancillas
+    data = picked["data"] if data is None else data
+    ancillas = picked["ancillas"] if ancillas is None else ancillas
     shor_data = picked["shor_data"] if shor_data is None else shor_data
     shor_ancillas = picked["shor_ancillas"] if shor_ancillas is None else shor_ancillas
     target = working_target(backend)
@@ -312,7 +344,7 @@ def set_layout(backend, data=None, ancillas=None, shor_data=None, shor_ancillas=
             "no correction": (data or shor_data or [best])[0]}
 
 
-# ---- Helpers ----
+# ---- Putting the circuits on the backend ----
 
 def skip_unrunnable(encoded, skipped, layouts, backend, pick):
     # Moves the codes the backend can't run into skipped, with the reason: ones needing more connected qubits than
@@ -351,29 +383,36 @@ def on_backend(plain, encoded, skipped, backend, layouts, seed):
     return transpile_all(plain, encoded, layouts, options, backend_label(backend), layouts["no correction"], skipped)
 
 
-# ---- Printing ----
+# ==== 2. Working out the results ======================================================================================
+# Each run's error from the exact answer, worked out by compare_fez.py's run_errors
+
+
+# ==== 3. Writing the results ==========================================================================================
+# compare_fez.py's printing, plus the backend and, for qubits picked "like fez", how close their noise is to Fez's
 
 def print_match(backend, data):
     # Each bit/phase-flip data qubit's noise next to that of the Fez default qubit with the same role, and the same
     # for the connections q_0-q_1 and q_0-q_2, to see how closely pick="like fez" matched them
     def numbers(levels):
-        return "  ".join(f"{x:.1e}" for x in levels)
+        # Noise numbers side by side, e.g. "1.2e-03  3.4e-04"
+        return "  ".join(f"{level:.1e}" for level in levels)
     label = backend_label(backend)
     fez_levels, fez_links = noise_levels("fez")
     levels, links = noise_levels(short_name(backend.name))
     width = max(len(label), 3) + 5
-    print(f"Noise (bit flips per X gate, phase flips per X gate, readout error) of each data qubit, next to the Fez "
-          f"qubit it copies:")
+    print("Noise (bit flips per X gate, phase flips per X gate, readout error) of each data qubit, next to the Fez "
+          "qubit it copies:")
     for i, (fez_q, q) in enumerate(zip(DEFAULT_DATA_QUBITS, data)):
         print(f"  q_{i}   {'Fez ' + str(fez_q) + ':':<{width}}{numbers(fez_levels[fez_q])}     "
               f"{label + ' ' + str(q) + ':':<{width}}{numbers(levels[q])}")
     for i in (1, 2):
         fez_pair = tuple(sorted((DEFAULT_DATA_QUBITS[0], DEFAULT_DATA_QUBITS[i])))
         pair = tuple(sorted((data[0], data[i])))
-        print(f"  q_0-q_{i} 2-qubit gate error: Fez {fez_links[fez_pair]:.1e}   {label} {links.get(pair, float('nan')):.1e}")
+        print(f"  q_0-q_{i} 2-qubit gate error: Fez {fez_links[fez_pair]:.1e}   "
+              f"{label} {links.get(pair, float('nan')):.1e}")
 
 
-def print_setup(backend, gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, plain_for, pick,
+def print_setup(backend, gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, compared_with, pick,
                 given=None):
     # compare_fez.py's print_setup, with the backend first and, for qubits picked "like fez", how closely their noise
     # matches Fez's. given: the test circuit compare() was handed, if it wasn't made from gate_set
@@ -384,8 +423,11 @@ def print_setup(backend, gate_set, num_gates, seed, mirror, shots, layouts, exac
     small = layouts["bit/phase-flip"]
     if pick == "like fez" and small and backend.name != "fake_fez":
         print_match(backend, small[:3])
-    print_compared_with(plain_for, exact_p1, skipped)
+    print_compared_with(compared_with, exact_p1, skipped)
 
+
+# ==== Start to finish =================================================================================================
+# compare() does parts 1, 2 and 3 in order
 
 def compare(backend="fez", num_gates=1000, shots=1000, seed=None, gate_set="all", mirror=False, codes=DEFAULT_CODES,
             data_qubits=None, ancilla_qubits=None, shor_data_qubits=None, shor_ancilla_qubits=None, pick="best",
@@ -401,29 +443,31 @@ def compare(backend="fez", num_gates=1000, shots=1000, seed=None, gate_set="all"
     # "Torino noise, no correction (Torino 12)" and "Torino noise, bit-flip, Toffoli", and the no-correction run each
     # code is compared with, e.g. {"bit-flip, Toffoli": "no correction (Torino 12)"} (find_pay_off in
     # src/pay_off/pay_off_common.py uses both). Codes the backend can't run are left out of both
+
+    # 1. The test circuit and each code's version of it, placed on the backend's qubits and run on its noise simulator
     if seed is None:
         seed = random.randrange(10**6)
     given = circuit
     if circuit is None:
         circuit = test_circuit(gate_set, num_gates, seed, mirror)
-    exact_p1 = Statevector(circuit).probabilities()[1]   # the exact answer, straight from the state: no shots or noise
-    plain = circuit.copy()
-    plain.measure_all()   # the codes add their own measurement
-    encoded, skipped = encode_all(circuit, codes)
-
+    exact_p1, plain, encoded, skipped = prepare(circuit, codes)
     backend = get_backend(backend)
     label = backend_label(backend)
     layouts = set_layout(backend, data_qubits, ancilla_qubits, shor_data_qubits, shor_ancilla_qubits, pick)
     skip_unrunnable(encoded, skipped, layouts, backend, pick)
-    circuits, plain_for = on_backend(plain, encoded, skipped, backend, layouts, seed)
+    circuits, compared_with = on_backend(plain, encoded, skipped, backend, layouts, seed)
     runs = run_all(plain, circuits, backend, shots, seed, label, method=SIMULATION_METHOD)
 
+    # 2. Each run's error from the exact answer
+    errors = run_errors(runs, shots, exact_p1)
+
+    # 3. What ran, each run's result, and each circuit's size
     if show:
-        print_setup(backend, gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, plain_for, pick,
+        print_setup(backend, gate_set, num_gates, seed, mirror, shots, layouts, exact_p1, skipped, compared_with, pick,
                     given)
         print_results(runs, shots, exact_p1)
         print_sizes(circuits, exact_p1, label)
-    return {name: abs(prob_one(counts)[0] / shots - exact_p1) for name, counts in runs}, plain_for
+    return errors, compared_with
 
 
 if __name__ == "__main__":
