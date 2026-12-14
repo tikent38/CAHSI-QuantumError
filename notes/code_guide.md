@@ -113,6 +113,8 @@ Where each experiment's three parts are:
 | `qubit_mapping/mapping_hardware.py` | `new_job`, `collect` (real hardware) | `analyze` | CSV files, report, plot |
 | `qubit_mapping/mapping_hardware_pay_off.py` | `rebuilt_simulator`, then `curves` | `machine_errors` | CSV file, report, plots |
 | `qubit_mapping/mapping_sweep_hardware.py` | `pick_mappings`, `simulate`, `new_job`, `collect` (real hardware) | `analyze` | CSV file, report, plot |
+| `qubit_mapping/mapping_panel_hardware.py` | `pick_panel`, `todays_runs`, `new_job`, `collect` (real hardware) | `analyze` | panel and CSV files, report, plot |
+| `qubit_mapping/calibration_snapshot.py` | collects: `fetch_properties` | `calibration_rows` | CSV and JSON files |
 | `real_hardware_runs/*_hardware.py` (the code is in `hardware_common.py`) | `build_jobs`, `submit` (real hardware) | `average_failure_rates` | CSV file, plot |
 | `real_hardware_runs/y_sweep_hardware.py` | `run_sweep` | `summary_rows` | printed summary (each run writes its own CSV file and plot) |
 | `hardware_vs_simulator/model_check.py` | collects: `simulator_model`, `load_calibration` | `compare_models`, `good_qubit_lists` | CSV files, report, plot |

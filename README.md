@@ -116,13 +116,16 @@ CAHSI-QuantumError/
     │   ├── parallel_runs/            # the pay-off results (from pay_off_parallel.py): csvs/, images/, logs/, jobs/
     │   └── reports/                  # pay_off_table.md: pay-off points, gate counts and depth by backend
     ├── qubit_mapping/                # which qubits a circuit runs on, against which code it uses
-    │   ├── mapping_common.py         # shared by the four scripts below: circuits, the simulator, text, CSV rows, plots
+    │   ├── mapping_common.py         # shared by the scripts below: circuits, the simulator, text, CSV rows, plots
     │   ├── mapping_sweep.py          # no correction on every Fez qubit, the Toffoli codes on every placement
     │   ├── mapping_pay_off.py        # each option's best and worst mappings, and pay-off points between them
     │   ├── mapping_hardware.py       # the best and worst mappings on the real ibm_fez, ranked from a calibration file
     │   ├── mapping_hardware_pay_off.py # mapping_pay_off.py's plots for the ibm_fez run, simulator against machine
     │   ├── mapping_sweep_hardware.py # the sweep's good, average and poor mappings on the real ibm_fez, same shots
-    │   ├── csvs/                     # results, and the ibm_fez calibration file mapping_hardware.py ranks from
+    │   ├── mapping_panel_hardware.py # one fixed panel of mappings on the real machine, run again on many days
+    │   ├── calibration_snapshot.py   # saves the machine's calibration in the downloaded file's form (no QPU time)
+    │   ├── panel_runs/               # mapping_panel_hardware.py's panel, every run's files, and all_runs.csv
+    │   ├── csvs/                     # results, the ibm_fez calibration files, and calibrations/ (the saved ones)
     │   ├── images/
     │   └── reports/                  # mapping_sweep_<gate set>_<gates>.md and mapping_pay_off_<gate set>_<gates>.md
     ├── output_tools/                 # shared by every script that writes files
@@ -429,6 +432,39 @@ RESUME = False            # True gets the results of the job this script submitt
 - **QPU time.** 18 circuits of 4000 shots come to about 21 s, worked out from the circuits' lengths and the 250 µs the machine waits between shots. The same working out gave 25 s for the first `mapping_hardware.py` job, which IBM charged 26.0 s. IBM's quick rule, 2 s plus 0.35 ms per shot of each circuit, gives at most 27 s, and stays under 4 minutes up to about 37,000 shots per circuit.
 - **Running it again.** Every run submits a new job, and the earlier job's `csvs/` files are kept, renamed with its job ID. The job ID is saved as soon as it is submitted, so if you stop waiting (Ctrl+C), set `RESUME = True` and run the script again to get the results.
 - **Results**, with `<name>` standing for `mapping_sweep_hardware_ibm_fez_y_500`: `csvs/<name>.csv` (every circuit, with its error in the sweep, on the simulator, from the calibration file and on the machine), `csvs/<name>_job.json` (the job and its plan), `reports/<name>.md` and `images/<name>.png`.
+
+### One panel of mappings, run on many days
+
+```bash
+python src/qubit_mapping/mapping_panel_hardware.py
+python src/qubit_mapping/calibration_snapshot.py
+```
+
+The two jobs above each ran on one day, with the mappings picked from the ends of a ranking. `mapping_panel_hardware.py` runs one fixed panel of mappings again and again, so the runs can be compared across days: how well does the machine's own calibration, taken just before a run, predict which mappings do well? How much does each mapping change from day to day? Does the noise model that ships with Qiskit still predict anything? And do Qiskit's own choice of qubits, and the choice of using a code or not, hold up on the machine?
+
+- **The panel** is picked the first time the script runs, from that day's calibration: every mapping is ranked as in `mapping_hardware.py`, and `PER_OPTION` mappings of each option are taken spread evenly from the best to the worst, not only the two ends (the first `mapping_hardware.py` job showed that the ends are where a calibration's mistakes collect). No correction also runs on the qubit each code mapping is read out on, and each option on the qubits Qiskit picks for it that day. The panel is saved in `panel_runs/<machine>_<gate set>_<gates>/panel.json` (and `panel.csv`, to read), and every later run uses it. `NEW_PANEL = True` picks a new one.
+- **Qiskit's pick** is where Qiskit's own noise-aware layout pass, `VF2PostLayout`, moves each circuit: the pass Qiskit's transpiler runs after routing at optimization levels 1 to 3, with the limits of its default level. It scores placements by the gate and readout errors the machine lists, but not by T1 and T2, so it can disagree with the simulator. Every run adds each option on that day's pick.
+- **Every run** saves the machine's calibration just before submitting (in `csvs/calibrations/`), predicts every circuit's error from it and from the noise model as it ships (FakeFez's numbers), leaves out any panel mapping the machine can't run that day, and submits everything as one job. Like the other hardware scripts, it submits as soon as the circuits are built, with no prompt and no time cap. It prints about how much QPU time the job will take first: about 130 circuits at 1000 shots is about 40 s.
+- **Each run's files** go in a folder of their own, `panel_runs/<panel>/runs/<time submitted>/`: `job.json` (the job, its plan and each circuit's predicted errors), `circuits.qpy` (the circuits that ran, so they can be predicted again later from another day's calibration), `results.csv`, `report.md` and `plot.png`. `panel_runs/<panel>/all_runs.csv` has every run's results together, and is rebuilt after each run. `RESUME = True` gets the results of the run submitted last.
+- **Other machines:** `BACKEND_NAME = "ibm_kingston"` runs the same experiment on Kingston, which has the same wiring as Fez and is free on the Open Plan since March 2026. Its panel is separate, and its predictions start from FakeKingston.
+
+```python
+BACKEND_NAME = "ibm_fez"  # or "ibm_kingston"; "fake_fez" tries the whole script on your own machine
+GATE_SET = "y"            # the test circuit
+NUM_GATES = 200           # gates in the test circuit
+START_STATES = [0, 1]     # every mapping runs once from each
+PER_OPTION = 12           # when picking the panel: how many mappings of each option, spread from best to worst
+HEAD_TO_HEAD = True       # when picking the panel: also no correction on each code mapping's readout qubit
+USE_QISKIT = True         # also run each option on the qubits Qiskit's own layout picks that day
+SHOTS = 1000              # shots per circuit
+SEED = 3                  # the transpiler seed
+NEW_PANEL = False         # True picks a new panel from today's calibration
+RESUME = False            # True gets the results of the run submitted last
+```
+
+`calibration_snapshot.py` saves a machine's calibration the same way, without running anything, so it uses no QPU time. Its CSV file has the same columns as the one downloaded from IBM Quantum, so `mapping_hardware.py` and `mapping_sweep_hardware.py` can read it too, and IBM's numbers as they came are kept next to it as JSON. Running it on the days between panel runs builds up a record of how the machine drifts, so a run can later be predicted from a calibration taken 1, 3 or 7 days before it. `WHEN` asks for the calibration that was in force at an earlier time instead; IBM's API offers that, but it hasn't been tried on this account yet.
+
+The panel script has been checked on `fake_fez` only: two runs, the second reusing the first's panel, with the saved calibration giving exactly FakeFez's own predictions, and the report remade the same from the saved files.
 
 ## Real hardware runs
 

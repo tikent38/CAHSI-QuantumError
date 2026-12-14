@@ -82,12 +82,13 @@ def usable(numbers, cz, machine):
     return qubits, working_edges(cz, qubits, offered)
 
 
-def calibrated_fez(numbers, cz, lengths, qubits, edges):
+def calibrated_fez(numbers, cz, lengths, qubits, edges, base=None):
     # FakeFez with its noise numbers swapped for the calibration file's, so the noise simulator models the machine as it
     # was when the file was taken (FakeFez's own numbers are from February 2025). Unusable qubits keep FakeFez's numbers
     # but lose every connection, as does each connection outside edges: their CZ error is set to 1, which
-    # working_coupling_map leaves out, so no placement or SWAP uses them
-    backend = FakeFez()
+    # working_coupling_map leaves out, so no placement or SWAP uses them. base: another fake backend to start from
+    # instead of FakeFez, for another machine's calibration (FakeKingston for ibm_kingston); it is changed in place
+    backend = base if base is not None else FakeFez()
     backend._set_props_dict_from_json()   # FakeFez's numbers, in the form IBM sends them
     props = backend._props_dict
     names = {"T1": "t1_us", "T2": "t2_us", "readout_error": "readout_error", "prob_meas0_prep1": "p0_given_1",
@@ -113,12 +114,12 @@ def calibrated_fez(numbers, cz, lengths, qubits, edges):
     return backend
 
 
-def calibrated_simulator(numbers, cz, lengths, qubits, edges):
+def calibrated_simulator(numbers, cz, lengths, qubits, edges, base=None):
     # calibrated_fez's backend, its noise simulator, and each qubit's readout error as mapping_common.py's read_one
     # takes it. That uses both of the calibration file's readout errors, which differ (a 1 is read as 0 more often,
     # since the qubit can decay while it is read): [[P(read 0 | 0), P(read 1 | 0)], [P(read 0 | 1), P(read 1 | 1)]].
-    # Qubits missing them keep the backend's own, the same both ways
-    backend = calibrated_fez(numbers, cz, lengths, qubits, edges)
+    # Qubits missing them keep the backend's own, the same both ways. base: as in calibrated_fez
+    backend = calibrated_fez(numbers, cz, lengths, qubits, edges, base)
     readout = {q: [[1 - cal["p1_given_0"], cal["p1_given_0"]], [cal["p0_given_1"], 1 - cal["p0_given_1"]]]
                for q, cal in numbers.items() if cal["p1_given_0"] is not None and cal["p0_given_1"] is not None}
     return (backend, *noise_simulator(backend, readout))
