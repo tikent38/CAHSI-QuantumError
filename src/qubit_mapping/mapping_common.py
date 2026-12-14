@@ -8,6 +8,8 @@
 #   mapping_hardware.py           the best and worst mappings on the real ibm_fez, ranked from a calibration file
 #   mapping_hardware_pay_off.py   mapping_pay_off.py's plots for a job mapping_hardware.py ran
 #   mapping_sweep_hardware.py     the sweep's good, average and poor mappings on the real ibm_fez, with the same shots
+#   mapping_panel_hardware.py     one fixed panel of mappings on the real machine, run again on many days
+#   calibration_snapshot.py       saves the machine's calibration in the form of the file downloaded from IBM Quantum
 # Its code is in two parts: 1. running the experiment, and 3. writing the results. Each script works out its own
 # results (part 2)
 import os
