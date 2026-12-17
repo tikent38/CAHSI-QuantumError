@@ -10,9 +10,11 @@
 # day's calibration, as in mapping_hardware.py, and PER_OPTION mappings of each option are taken spread evenly from the
 # best to the worst. Not only the two ends: mapping_hardware.py's first job showed that the ends of a ranking are where
 # a calibration's mistakes collect (qubits whose numbers were off by the time the job ran), and a correlation needs the
-# middle too. Each option also runs on the qubits Qiskit picks for it that day (see qiskit_picks), and with
-# HEAD_TO_HEAD, no correction runs on the qubit each code placement is read out on, so the code can be compared with no
-# correction on the very same qubit.
+# middle too. The spread skips the very top, so TOP_PER_OPTION of each option's best-predicted mappings are added as
+# well, labelled "top 1", "top 2"..., to test whether the calibration's own first choices hold up; leave them out
+# (by their label) when correlating over the spread alone. Each option also runs on the qubits Qiskit picks for it that
+# day (see qiskit_picks), and with HEAD_TO_HEAD, no correction runs on the qubit each code placement is read out on, so
+# the code can be compared with no correction on the very same qubit.
 #
 # Every run after that:
 #   - saves the machine's calibration just before submitting (calibration_snapshot.py), and predicts every circuit's
@@ -145,7 +147,8 @@ def spread_evenly(ranking, count):
 
 def pick_panel(machine, settings, versions, backend, sim, readout, qubits, taken):
     # The panel, picked from today's calibration: every mapping's predicted error, then PER_OPTION of each option spread
-    # evenly over its ranking, each option on Qiskit's pick today, and the head-to-head runs. Returns the panel as it
+    # evenly over its ranking, its TOP_PER_OPTION lowest predicted, each option on Qiskit's pick today, and the
+    # head-to-head runs. Returns the panel as it
     # is saved: the settings, and [{option, mapping, why, predicted}], predicted being the error today's calibration
     # predicts (averaged over the starting states; None for a mapping outside the ranking)
     print(f"\nPicking the panel: predicting every mapping's error at {settings['num_gates']} gates from today's "
@@ -159,6 +162,8 @@ def pick_panel(machine, settings, versions, backend, sim, readout, qubits, taken
         count = settings["per_option"]
         for place, (mapping, _) in enumerate(spread_evenly(ranking[option], count), 1):
             chosen.setdefault((option, mapping), []).append(f"spread {place} of {count}")
+        for place, (mapping, _) in enumerate(ranking[option][:settings["top_per_option"]], 1):
+            chosen.setdefault((option, mapping), []).append(f"top {place}")
     day = taken.strftime("%Y-%m-%d")
     for option, mapping in qiskit_picks(machine, versions, backend, settings["seed"], qubits).items():
         chosen.setdefault((option, mapping), []).append(f"Qiskit's pick on {day}")
@@ -178,9 +183,10 @@ def load_panel(path, settings):
         if panel[key] != settings[key]:
             raise ValueError(f"the panel in {path} was picked with {key} = {panel[key]}, not {settings[key]}: change it "
                              "back, or set NEW_PANEL = True to pick a new panel")
-    for key in ("per_option", "head_to_head"):
-        if panel[key] != settings[key]:
-            print(f"Note: the panel was picked with {key.upper()} = {panel[key]}; the setting only changes a new panel")
+    for key in ("per_option", "top_per_option", "head_to_head"):
+        if panel.get(key, 0) != settings[key]:   # (a panel picked before TOP_PER_OPTION existed took none)
+            print(f"Note: the panel was picked with {key.upper()} = {panel.get(key, 0)}; the setting only changes a "
+                  "new panel")
     return panel
 
 
@@ -670,16 +676,16 @@ def plot(plan, analysis, path):
 # ==== Start to finish =================================================================================================
 # run() does parts 1, 2 and 3 in order
 
-def run(backend_name="ibm_fez", gate_set="y", num_gates=200, start_states=(0, 1), per_option=12, head_to_head=True,
-        use_qiskit=True, shots=1000, seed=3, new_panel=False, account=None, resume=False, root=PANEL_ROOT,
-        calibration_dir=None):
+def run(backend_name="ibm_fez", gate_set="y", num_gates=200, start_states=(0, 1), per_option=12, top_per_option=3,
+        head_to_head=True, use_qiskit=True, shots=1000, seed=3, new_panel=False, account=None, resume=False,
+        root=PANEL_ROOT, calibration_dir=None):
     # Runs the panel once on backend_name (picking it first if there is none yet), and writes that run's results,
     # report and plot, and the panel's all_runs.csv. With resume=True, gets the results of the run submitted last
     # instead (see the settings at the bottom of the file). root and calibration_dir: where the files go. A fake
     # backend's calibrations go in its panel's folder, so they don't mix with the real machine's
     start_states = check_test(gate_set, start_states)
     settings = dict(gate_set=gate_set, num_gates=num_gates, start_states=list(start_states), seed=seed,
-                    per_option=per_option, head_to_head=head_to_head)
+                    per_option=per_option, top_per_option=top_per_option, head_to_head=head_to_head)
     paths = panel_paths(backend_name, gate_set, num_gates, root)
     if calibration_dir is None:
         calibration_dir = (os.path.join(paths["folder"], "calibrations") if backend_name.startswith("fake_")
@@ -717,6 +723,7 @@ if __name__ == "__main__":
     NUM_GATES = 200           # gates in the test circuit
     START_STATES = [0, 1]     # every mapping runs once from each; its error is the average over them
     PER_OPTION = 12           # when picking the panel: how many mappings of each option, spread from best to worst
+    TOP_PER_OPTION = 3        # when picking the panel: also each option's this many lowest predicted ("top 1", ...)
     HEAD_TO_HEAD = True       # when picking the panel: also no correction on the qubit each code mapping is read out on
     USE_QISKIT = True         # also run each option on the qubits Qiskit's own layout picks today
     SHOTS = 1000              # shots per circuit. About 130 circuits at 1000 shots is about 40 s of QPU time
@@ -726,5 +733,6 @@ if __name__ == "__main__":
     RESUME = False            # True gets the results of the run submitted last instead of submitting a new one, e.g.
                               # after you stopped waiting for it with Ctrl+C
 
-    run(BACKEND_NAME, GATE_SET, NUM_GATES, start_states=START_STATES, per_option=PER_OPTION, head_to_head=HEAD_TO_HEAD,
-        use_qiskit=USE_QISKIT, shots=SHOTS, seed=SEED, new_panel=NEW_PANEL, account=ACCOUNT, resume=RESUME)
+    run(BACKEND_NAME, GATE_SET, NUM_GATES, start_states=START_STATES, per_option=PER_OPTION,
+        top_per_option=TOP_PER_OPTION, head_to_head=HEAD_TO_HEAD, use_qiskit=USE_QISKIT, shots=SHOTS, seed=SEED,
+        new_panel=NEW_PANEL, account=ACCOUNT, resume=RESUME)
