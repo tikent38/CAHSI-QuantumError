@@ -4,6 +4,9 @@
 # results. The scripts in this folder (bit_flip_hardware.py, phase_flip_hardware.py, y_sweep_hardware.py) call
 # run_experiment()
 #
+# For the paper: the daily runs connect to IBM and submit their jobs with this file's get_backend and submit. The three
+# scripts in this folder came before it and aren't part of it.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (build_jobs, submit, hardware_rows,
 # simulator_rows), 2. working out the results (average_failure_rates), 3. writing the results (printing, the CSV file
 # and the plot). run_experiment(), at the bottom, does them in order.
@@ -318,13 +321,15 @@ def plot_results(csv_file, image_file):
     runs = list(dict.fromkeys(row["run"] for row in rows))
     code_row = next(row for row in rows if row["run"] != "no correction")
 
-    # CSVs from before the circuit sizes were saved have no "gates" column; those get the bar chart only
+    # The bars, with a table of the circuits' sizes under them. CSVs from before the circuit sizes were saved
+    # have no "gates" column; those get the bar chart only
     has_stats = bool(code_row.get("gates"))
     if has_stats:
         fig, (ax, table_ax) = plt.subplots(2, 1, figsize=(10, 8), gridspec_kw={"height_ratios": [3, 1.3]})
     else:
         fig, ax = plt.subplots(figsize=(10, 5.5))
     draw_bars(ax, rows, sources, runs)
+    # What each group of bars is, and which job and qubits they came from
     ax.set_xticks(range(len(sources)), [f"{name} (real hardware)"
                                         if name == code_row["backend"] and not name.startswith("fake_") else name
                                         for name in sources])

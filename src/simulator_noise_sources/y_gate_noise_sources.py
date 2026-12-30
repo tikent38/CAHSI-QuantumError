@@ -28,7 +28,7 @@ from output_tools import (COLORS, INK, MUTED, label_above, print_table_header, p
 CSV_DIR = os.path.join(HERE, "csvs")
 IMAGE_DIR = os.path.join(HERE, "images", "y_gate_noise_sources")
 
-# On Fez a Y gate becomes RZ + X. RZ is done in software (it only changes how later pulses are timed), so it takes
+# On Fez a Y gate becomes RZ + X. RZ is done in software (it only shifts the phase of the pulses after it), so it takes
 # no time and has no error: X is the only gate in these circuits that picks up noise
 NOISY_GATE = "x"
 
