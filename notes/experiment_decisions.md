@@ -132,6 +132,24 @@ From `src/qubit_mapping/reports/mapping_sweep_y_500.md`:
 - **Head to head:** the bit-flip code has the lowest error of the three on 990 of the 1356 placements, no correction on 303, and the phase-flip code on 63. The bit-flip code beats no correction on 1052 placements, and the phase-flip code on 740.
 - **The Fez defaults (87, 88, 86):** 0.0650 for the bit-flip code and 0.0549 for the phase-flip code, lower than 45% and 92% of their placements. No correction on qubit 86, where both are measured, is 0.1036.
 
+## The Daily Runs
+
+`src/qubit_mapping/mapping_panel_hardware.py` runs one set of circuits on the real `ibm_fez` and `ibm_kingston`, again on many days. It is where the paper's hardware data comes from. The README's [paper section](../README.md#the-paper) has the questions it answers.
+
+- **The same mappings on every run:** the first job on the real Fez disagreed with the simulator, but one job on one day can't tell a wrong simulator from a machine that has drifted. A set that runs every time can.
+- **Mappings from best to worst, not only the best:** the two ends of a ranking are where a calibration's mistakes collect, and checking whether a prediction puts mappings in the right order needs the middle too. So the set has 6 mappings of each option, spread evenly over the ranking, besides the picks.
+- **No correction on the qubit each code is read out on:** otherwise a code could win or lose only because its qubit reads out better or worse.
+- **Both starting states:** a mapping's error is the average of its runs from `|0>` and `|1>`, for the same reason as in the mapping sweep.
+- **Everything in one job:** every circuit and the probe run within a few minutes of each other, so they see the same machine.
+- **Predictions made before the job is submitted:** each circuit's error is predicted from a calibration saved just before the job (0.4 to 3.7 hours old in the first 7 runs), so no prediction can be fitted to the results.
+- **Two simulators:** the calibration data simulator, built from that calibration, and IBM's model as it comes with Qiskit. Running both shows how much of a miss comes from old numbers.
+- **1000 shots:** shot noise is about 0.006 (one standard deviation), and IBM charges about 0.3 ms a shot however long the circuit is. So the time goes further on more mappings and lengths than on more shots.
+- **Only clear results are scored:** a prediction of which side wins is only marked right or wrong where the measured difference is more than two standard deviations.
+- **A guess with no model:** every prediction is scored next to always saying that the code never helps. A prediction that can't beat that hasn't shown anything.
+- **Placements past 400 gates, picked in advance:** the four on Fez were chosen on December 30, 2026, before any had run that long, so they weren't picked for how they turned out.
+
+The results so far are in `src/qubit_mapping/reports/panel_analysis_y_200.md`, which is rewritten after every run.
+
 ## What the Results Can't Show
 
 - **In the pay-off runs, depolarizing and measurement noise on their own.** The pay-off runs only see these inside each backend's full noise model, together with T1/T2, so their effects can't be separated. `noise_sweep.py` tests each on its own, with the codes. `y_gate_noise_sources.py` does too, but only on unencoded Y gates, at Fez's fixed strengths.
@@ -139,6 +157,9 @@ From `src/qubit_mapping/reports/mapping_sweep_y_500.md`:
 - **In the pay-off runs, errors that only change the logical phase.** Without H gates the qubit stays at 0 or 1, so only logical bit flips show up in the result. Each code's weak spot never counts: Z errors for the bit-flip code and X errors for the phase-flip code. The `|+>`, `|->` runs in `noise_sweep.py` show how much that can matter: under that noise, a code never beats no correction on them. So the pay-off points may look better than they would for a circuit using superpositions. The H runs also expose this, and most of them never paid off, though each H also adds decoding and encoding gates, so those runs can't separate the two effects.
 - **In the noise sweep, a real machine's noise.** Its noise is depolarizing only, the same on every qubit, with no T1/T2, and its test circuit only waits. Its numbers show the shape of the answer, not a prediction for any backend.
 - **In the mapping sweep, which qubits to use on the real machine.** It runs on the Fez simulator, and a qubit's numbers there can be far from the real `ibm_fez`'s today: `model_check.py` finds only 13 of the 156 qubits within 2x in all six areas it compares. It's also one test circuit, at one transpiler seed. So it shows how much the mapping can matter, not which mapping is best on the machine.
+- **In the daily runs, superpositions.** Every circuit starts in `|0>` or `|1>` and has no H gates, so only logical bit flips count, as in the pay-off runs.
+- **In the daily runs, most of each chip.** The calibration's picks keep coming back to the same good qubits. In the first 7 runs, 27 of Fez's 40 break-even results are read out on qubit 9, and 19 of Kingston's 32 on qubit 23, so the scores lean on those two.
+- **In the daily runs, how good a prediction is on Fez.** The codes rarely beat no correction there by 400 gates, so always saying that they never help is right 95% of the time. Kingston, where they often do, is the better test.
 - **Repeated correction.** Every run corrects once, at the end. Correcting during a long circuit isn't tested.
 - **Whether a pay-off lasts.** Pay-off sweeps stop once every code has paid off, so most can't show what happens at more gates.
 - **How much the pay-off results vary.** Each pay-off experiment uses one seed and has no error bars.

@@ -28,12 +28,39 @@ Every experiment here asks the same question in a different setting: **when does
 | `src/noisy/` | Each code next to no correction, on one backend's noise | `compare_fez.py` |
 | `src/theory_validation/` | Whether the simulated codes match the textbook formulas, and under which kinds and strengths of noise a code helps | `theory_validation.py`, then `noise_sweep.py` |
 | `src/pay_off/` | How many gates a circuit needs before a code beats no correction (its pay-off point), on 8 IBM machines' noise | `pay_off.py` |
-| `src/qubit_mapping/` | Whether *which qubits* a circuit runs on matters more than whether it uses a code, on the simulator and on the real ibm_fez | `mapping_sweep.py` |
+| `src/qubit_mapping/` | Whether *which qubits* a circuit runs on matters more than whether it uses a code, on the simulator and on the real ibm_fez. Its daily runs on two real machines are for the paper (see below) | `mapping_sweep.py`, then `mapping_panel_hardware.py` |
 | `src/real_hardware_runs/` | The codes on the real ibm_fez | `bit_flip_hardware.py` |
 | `src/simulator_noise_sources/` | Which kinds of noise make up a Fez qubit's error | `y_gate_noise_sources.py` |
 | `src/hardware_vs_simulator/` | How closely the Fez simulator matches the real machine, qubit by qubit | `model_check.py` |
 
 `src/installation_tests/` checks your setup, and `src/output_tools/` holds the code every script uses to print, plot and write files.
+
+## The code behind the paper
+
+The current work is for a paper on whether you can tell beforehand that a small code will help on a real machine. The [README](../README.md#the-paper) has its five questions and what each script gives it. The scripts are all in `src/qubit_mapping/`, and pass their results on through files:
+
+```mermaid
+flowchart LR
+    snapshot["calibration_snapshot.py<br/>every day"] --> calibrations["csvs/calibrations/"]
+    panel["mapping_panel_hardware.py<br/>on run days"] --> calibrations
+    panel --> runs["panel_runs/"]
+    calibrations --> analysis["panel_analysis.py"]
+    runs --> analysis
+    runs --> joint["probe_joint.py"]
+    calibrations --> check["probe_check.py"]
+    analysis --> reports["reports/"]
+    joint --> reports
+    check --> reports
+```
+
+To read them, go in this order:
+
+1. **`probe_model.py`**: the comment at the top has the whole model in a page: how a code's error and no correction's error grow with the number of gates, and so where they cross. All the others except `calibration_snapshot.py` use it.
+2. **`mapping_panel_hardware.py`**: start at `run()`, at the bottom, then read `new_job`, which is a whole run day in order. It saves the calibration, ranks every mapping by it, picks what to run, builds the circuits, predicts each one's error and submits the job.
+3. **`panel_analysis.py`**: `load_runs` reads every run. After that, each of the five questions has its own group of functions in part 2 and its own section function in part 3 (`rq1_section` to `rq5_section`).
+4. **`probe_joint.py` and `probe_check.py`**: the two tests of the probe itself, one on the machines' raw shots and one on a simulator.
+
+The paper also draws on some finished experiments. Every script it uses, new or old, says what for in a line at the top that starts with "For the paper".
 
 ## How the folders depend on each other
 
@@ -78,6 +105,7 @@ Each folder with more than one script keeps the code its scripts share in one fi
 | `output_tools/output_tools.py` | Plot colors and style, saving plots, printed tables, and CSV and text files |
 | `pay_off/pay_off_common.py` | Counting up through numbers of gates until a code pays off, and its plots and CSV files |
 | `qubit_mapping/mapping_common.py` | The options compared, placing a circuit on chosen Fez qubits, exact errors, and the text and plot helpers |
+| `qubit_mapping/probe_model.py` | The probe's math: each qubit's error rates from the probe's results, and where a code should break even with them |
 | `real_hardware_runs/hardware_common.py` | Connecting to IBM Quantum, building and submitting jobs, and their results |
 | `hardware_vs_simulator/noise_common.py` | Reading a calibration file downloaded from IBM Quantum |
 
@@ -89,13 +117,13 @@ Every experiment script is split into the same three parts, in the same order, e
 # ==== 1. Running the experiment =======================================================================================
 ```
 
-1. **Running the experiment**: everything up to the raw results. The test circuit and each code's version of it, the noise, placing the circuits on a machine's qubits, running them on a simulator or a real machine, and reading back what each run measured. Progress printed while it runs stays here. A script that only reads saved data calls this part **Collecting the data** instead (`model_check.py`, `pay_off_report.py`).
+1. **Running the experiment**: everything up to the raw results. The test circuit and each code's version of it, the noise, placing the circuits on a machine's qubits, running them on a simulator or a real machine, and reading back what each run measured. Progress printed while it runs stays here. A script that only reads saved data calls this part **Collecting the data** or **Reading the runs** instead (`model_check.py`, `pay_off_report.py`, `panel_analysis.py`).
 2. **Working out the results**: everything calculated from the raw results: averages, comparisons with theory or with no correction, pay-off points, rankings, and the numbers a report shows.
 3. **Writing the results**: printed tables, CSV files, plots and Markdown reports. A function here may do the small sums its own table or plot needs, such as a mean or a maximum.
 
 Under the three parts, **Start to finish** holds `run()` (or `compare()`), which does the three parts in order. Its steps are marked `# 1.`, `# 2.` and `# 3.`, so reading `run()` from top to bottom shows the whole experiment. The comment at the top of each script names the main function of each part.
 
-When a part happens in another file, its banner is still there, with a note saying where: `y_gate_test.py`'s running is done by three other files, for example, and `compare_backends.py` works out its results with `compare_fez.py`'s `run_errors`. Shared files (`fez_common.py`, `mapping_common.py`, `hardware_common.py`, `pay_off_common.py`, `noise_common.py`) use the same banners for the parts they hold. `output_tools.py` is all part 3, and the codes themselves (`src/noisy/*_encoded.py`, `*_toffoli.py`, `code_parts.py`) are all part 1.
+When a part happens in another file, its banner is still there, with a note saying where: `y_gate_test.py`'s running is done by three other files, for example, and `compare_backends.py` works out its results with `compare_fez.py`'s `run_errors`. Shared files (`fez_common.py`, `mapping_common.py`, `hardware_common.py`, `pay_off_common.py`, `noise_common.py`) use the same banners for the parts they hold. `output_tools.py` is all part 3, `probe_model.py` is all part 2, and the codes themselves (`src/noisy/*_encoded.py`, `*_toffoli.py`, `code_parts.py`) are all part 1.
 
 Where each experiment's three parts are:
 
@@ -115,6 +143,9 @@ Where each experiment's three parts are:
 | `qubit_mapping/mapping_sweep_hardware.py` | `pick_mappings`, `simulate`, `new_job`, `collect` (real hardware) | `analyze` | CSV file, report, plot |
 | `qubit_mapping/mapping_panel_hardware.py` | `pick_panel`, `todays_runs`, `new_job`, `collect` (real hardware) | `analyze` | panel and CSV files, report, plot |
 | `qubit_mapping/calibration_snapshot.py` | collects: `fetch_properties` | `calibration_rows` | CSV and JSON files |
+| `qubit_mapping/panel_analysis.py` | collects: `load_runs` | `break_even_rows`, `staleness`, `choice_rows`, `next_run_rows` | CSV files, report, plots |
+| `qubit_mapping/probe_joint.py` | collects: `panel_analysis.py`'s `load_runs` | `check_runs` | CSV file, report, plot |
+| `qubit_mapping/probe_check.py` | `pick_lines`, `placement_qubits`, `probe_errors` | `check`, `summary_rows` | CSV file, report |
 | `real_hardware_runs/*_hardware.py` (the code is in `hardware_common.py`) | `build_jobs`, `submit` (real hardware) | `average_failure_rates` | CSV file, plot |
 | `real_hardware_runs/y_sweep_hardware.py` | `run_sweep` | `summary_rows` | printed summary (each run writes its own CSV file and plot) |
 | `hardware_vs_simulator/model_check.py` | collects: `simulator_model`, `load_calibration` | `compare_models`, `good_qubit_lists` | CSV files, report, plot |
@@ -160,7 +191,15 @@ Where each experiment's three parts are:
 
 **Pay-off point**: the first number of gates at which a code beats no correction 5 times in a row (`IN_A_ROW`), so one lucky result doesn't count.
 
-**Calibration file**: the error rates IBM measures on a real machine every day, downloaded from IBM Quantum as a CSV file.
+**Break-even**: the paper's word for the same idea in the daily runs, which only run at a few lengths: the number of gates where the code's error drops below no correction's. A code's *gain* is no correction's error minus the code's, so the break-even is where the gain crosses 0.
+
+**Calibration file**: the error rates IBM measures on a real machine every day, downloaded from IBM Quantum as a CSV file. `calibration_snapshot.py` saves the same numbers in the same form.
+
+**Calibration data simulator, and IBM's model**: the two simulators the daily runs predict each circuit's error with. The *calibration data simulator* is built from the calibration saved just before the run. *IBM's model* is the fake backend as it comes with Qiskit (`FakeFez` or `FakeKingston`), whose numbers are many months old.
+
+**The panel, or day-1 set, and the picks** (`mapping_panel_hardware.py`): the *panel* is the set of mappings chosen on a machine's first run and run again on every run after it, so the same mapping can be followed from day to day. The *picks* are the mappings that day's calibration ranks best, and the ones Qiskit chooses by itself.
+
+**The probe**: a few circuits that run the test gates on every qubit at once, with no code. They give each qubit's own error rates on that day, which `probe_model.py` turns into a predicted break-even.
 
 **QPU time**: time on a real quantum computer. IBM's free Open plan gives 10 minutes per 28-day window, and every job on a real machine uses some.
 
@@ -184,6 +223,9 @@ Some variable names come up in almost every file, and always mean the same thing
 | `row`, `rows` | one result (a dict), and a list of them, one per line of a CSV file |
 | `run`, `runs` | in the hardware scripts: one circuit for the machine, with what is needed to read its result; a job sends a list of them |
 | `pair` | in `mapping_hardware.py`: a code placement and a no-correction qubit compared with each other, with the difference between their errors |
+| `plan` | in the hardware scripts: everything about a job that isn't a circuit, such as its settings, job ID and calibration file (saved as `job.json` or `_job.json`) |
+| `entry`, `entries` | in `panel_analysis.py`: one daily run with its plan, results and analysis, and a machine's runs, oldest first |
+| `fits` | in the probe's code: each qubit's two numbers from the probe, its error with no gates and its chance of flipping at each gate |
 | `error_type` | `"X"` or `"Z"`, the kind of error `theory_validation.py` injects |
 | `p_values` | the error chances a sweep runs, one at a time |
 | `summary`, `analysis` | everything a report and its plot show, worked out once |
@@ -198,6 +240,6 @@ Some variable names come up in almost every file, and always mean the same thing
 
 ## Before you run anything
 
-- **Some scripts use real hardware.** `real_hardware_runs/*_hardware.py`, `qubit_mapping/mapping_hardware.py` and `qubit_mapping/mapping_sweep_hardware.py` submit jobs to IBM Quantum as soon as they run, and use the account's QPU time. Set `BACKEND_NAME = "fake_fez"` to try one on your own computer first. Every other script only simulates.
+- **Some scripts use real hardware.** `real_hardware_runs/*_hardware.py`, `qubit_mapping/mapping_hardware.py`, `qubit_mapping/mapping_sweep_hardware.py` and `qubit_mapping/mapping_panel_hardware.py` submit jobs to IBM Quantum as soon as they run, and use the account's QPU time. Set `BACKEND_NAME = "fake_fez"` to try one on your own computer first. `calibration_snapshot.py` connects to IBM too, but only to read the calibration, which is free. Every other script only simulates or reads saved results.
 - **Never commit your IBM API key.** It goes in the `.env` file in the main folder, which git ignores (see "Real hardware runs" in the README).
 - **Some runs take hours.** The full pay-off run took about 6.5 hours. The README gives each experiment's run time where it is long.
