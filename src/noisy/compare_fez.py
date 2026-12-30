@@ -5,6 +5,8 @@
 # the backend: the test circuits, the codes, and the steps that transpile, run and print the circuits.
 # Change the experiment in the settings block at the bottom of the file
 #
+# For the paper: the daily runs build the test circuit and the codes with this file's test_circuit and encode_all.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (test_circuit, prepare, on_fez, run_all),
 # 2. working out the results (run_errors), 3. writing the results (printing). compare(), at the bottom, does them in
 # order.
@@ -21,7 +23,8 @@ from qiskit_ibm_runtime.fake_provider import FakeFez
 from bit_flip_encoded import bit_flip_encoded
 from bit_flip_toffoli import bit_flip_toffoli
 from fez_common import (DEFAULT_ANCILLA_QUBITS, DEFAULT_DATA_QUBITS, DEFAULT_SHOR_ANCILLA_QUBITS,
-                        DEFAULT_SHOR_DATA_QUBITS, physical_qubits, prob_one, working_coupling_map)
+                        DEFAULT_SHOR_DATA_QUBITS, machine_gates, physical_qubits, prob_one,
+                        working_coupling_map)
 from phase_flip_encoded import phase_flip_encoded
 from phase_flip_toffoli import phase_flip_toffoli
 from shor_encoded import shor_encoded
@@ -188,7 +191,8 @@ def transpile_all(plain, encoded, layouts, options, label, spare_qubit, skipped=
         except TranspilerError as err:
             if skipped is None:
                 raise
-            skipped[name] = f"the transpiler can't put it on {label}: {str(err).strip(chr(39))}"
+            reason = str(err).strip("'")   # Qiskit's error text comes with quotes around it
+            skipped[name] = f"the transpiler can't put it on {label}: {reason}"
             del encoded[name]
     measured_on = {name: physical_qubits(qc)[1] for name, qc in code_circuits.items()}
     compared_with = {name: f"no correction ({label} {q})" for name, q in measured_on.items()}
@@ -209,7 +213,7 @@ def on_fez(plain, encoded, backend, layouts, seed):
     # are read out on the same physical qubit (with no codes, it runs on q_0's qubit).
     # Returns the circuits, {run: circuit}, and the no-correction run each code is compared with, {code: run}
     options = dict(optimization_level=0, routing_method="sabre", seed_transpiler=seed,
-                   basis_gates=list(backend.target.operation_names), coupling_map=working_coupling_map(backend))
+                   basis_gates=machine_gates(backend), coupling_map=working_coupling_map(backend))
     return transpile_all(plain, encoded, layouts, options, "Fez", layouts["bit/phase-flip"][0])
 
 

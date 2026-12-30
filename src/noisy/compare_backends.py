@@ -4,6 +4,8 @@
 # each result is from the exact answer and how big each circuit is once it is on the backend.
 # Change the experiment, and which backend it runs on, in the settings block at the bottom of the file
 #
+# For the paper: already run, as part of pay_off.py, which uses it to run the codes on each machine's noise model
+#
 # The file is in three parts, each under a banner: 1. running the experiment (picking the backend's qubits and putting
 # the circuits on it; compare_fez.py runs them), 2. working out the results (compare_fez.py's run_errors), 3. writing
 # the results (printing). compare(), at the bottom, does them in order.

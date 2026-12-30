@@ -3,7 +3,7 @@
 # inside the circuit instead of measuring ancillas and using if blocks.
 # Only 9 qubits: decoding each block leaves its syndrome on the block's last two qubits, and decoding
 # the outer phase-flip code leaves its syndrome on q_3 and q_6, so no separate ancillas are needed.
-# This is the bit_flip_toffoli.py correction inside each block, then the phase_flip_toffoli.py
+# This is the bit_flip_toffoli.py correction inside each block, then the phase_flip_toffoli.py one between the blocks
 from qiskit import QuantumCircuit, QuantumRegister
 
 # Reuse the encoding and the gate handling from shor_encoded.py, so the only difference is the correction

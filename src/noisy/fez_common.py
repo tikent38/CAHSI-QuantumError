@@ -1,10 +1,14 @@
 # fez_common.py
 # Small pieces shared by the experiments on Fez, simulated and real, and by the same experiments on other backends:
 # the default Fez qubits, Fez's gates, the Y gate circuit and its answer, reading results and their shot noise, how a
-# simulator splits a gate's error into its parts, and a backend's wiring without its broken connections
+# simulator splits a gate's error into its parts, and a backend's wiring without its broken connections.
+# For the paper: the daily runs use it for each machine's gates and working connections, and to read which qubits a
+# circuit ran on
 import math
 
 from qiskit import QuantumCircuit
+from qiskit.circuit import CONTROL_FLOW_OP_NAMES
+from qiskit.circuit.library import get_standard_gate_name_mapping
 from qiskit.quantum_info import average_gate_fidelity
 from qiskit.transpiler import CouplingMap, Target
 
@@ -21,7 +25,7 @@ DEFAULT_SHOR_DATA_QUBITS = (87, 97, 107, 86, 85, 84, 88, 89, 90)    # q_0, ..., 
 DEFAULT_SHOR_ANCILLA_QUBITS = (108, 109, 78, 91, 77, 83, 110, 118)  # their a_0, ..., a_7 (only "Shor, if blocks")
 
 # The gates Fez runs: every circuit is rewritten in these before it goes on the machine. rz is done in software (it
-# only changes how later pulses are timed), so it takes no time and has no error. For the noise models and circuits
+# only shifts the phase of the pulses after it), so it takes no time and has no error. For the noise models and circuits
 # built by hand (noise_sweep.py, y_gate_noise_sources.py)
 FEZ_BASIS_GATES = ["cz", "id", "rz", "sx", "x"]
 
@@ -55,6 +59,14 @@ def leftover_depolarizing(gate_error, relax):
     if gate_error <= 1 - relax_fid:
         return 0.0
     return 2 * (gate_error - (1 - relax_fid)) / (2 * relax_fid - 1)
+
+
+def machine_gates(backend):
+    # The backend's gate names, for transpile's basis_gates, without the ones Qiskit doesn't know by name: Kingston
+    # lists measure_2 (a second kind of readout) next to measure, and transpile refuses it as a basis gate. Our circuits
+    # only use measure, so leaving it out changes nothing
+    standard = get_standard_gate_name_mapping()
+    return [name for name in backend.target.operation_names if name in standard or name in CONTROL_FLOW_OP_NAMES]
 
 
 def working_coupling_map(backend, max_error=0.5):

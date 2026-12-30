@@ -11,7 +11,8 @@
 #   sign_check          the phase-flip check: does each pair of neighbouring qubits have the same sign?
 #   correct             undo the error a measured syndrome points to (what the if-block codes are named after)
 #   measure_out         measure the protected qubit into the "out" register every script reads
-# See notes/error_codes.md for the theory behind each step
+# See notes/error_codes.md for the theory behind each step.
+# For the paper: both codes it runs (bit_flip_toffoli.py and phase_flip_toffoli.py) are built from these
 from qiskit import ClassicalRegister
 
 # Which of 3 qubits a 2-bit syndrome "s_1 s_0" says has the error. The two checks compare q_0 with q_1 (s_0) and q_1

@@ -2,6 +2,9 @@
 # Turn any 1-qubit circuit into its 3-qubit bit-flip-code version:
 # encode, apply the circuit's gates, measure the syndrome, and correct the flipped qubit.
 # See notes/error_codes.md for the theory and syndrome table, and code_parts.py for the steps the codes share.
+#
+# For the paper: the Toffoli version that every daily run uses (bit_flip_toffoli.py) takes its encoding, gates and
+# decoding from here. This file's own way of correcting, with if blocks, isn't run for it
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 
 from code_parts import check_one_qubit, correct, gates_of, measure_out, parity_check

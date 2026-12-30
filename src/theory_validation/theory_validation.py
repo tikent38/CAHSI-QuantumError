@@ -17,6 +17,9 @@
 #   The same reasoning gives |+> and |-> for the phase-flip code with X errors.
 # Every run is done for both starting states, and the failure rate is over both together (their average).
 #
+# For the paper: already run. It shows the codes do what theory says, so when a code does badly on a machine, the
+# circuits aren't the reason.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (simulate), 2. working out the results
 # (result_rows), 3. writing the results (printing, the CSV file and the plot). run(), at the bottom, does them in order.
 import os
@@ -212,8 +215,9 @@ def plot(rows, path):
     codes = list(dict.fromkeys(row["code"] for row in rows))
     colors = {name: code_color(name) for name in codes}
     p_max = max(row["p"] for row in rows)
-    fine = [p_max * i / 200 for i in range(201)]
+    fine = [p_max * i / 200 for i in range(201)]   # enough points for the theory lines to look smooth
 
+    # The panels side by side, with the derivation across the whole width under them
     fig = plt.figure(figsize=(max(12, 6 * len(error_types)), 9))
     layout = fig.add_gridspec(2, len(error_types), height_ratios=[3, 1.5])
     axes = [fig.add_subplot(layout[0, i]) for i in range(len(error_types))]

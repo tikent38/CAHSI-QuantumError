@@ -2,6 +2,8 @@
 # The same bit-flip code as bit_flip_encoded.py, but the error is corrected with a Toffoli (CCNOT) gate
 # inside the circuit instead of measuring ancillas and using if blocks
 # Only 3 qubits: after decoding, q_1 and q_2 hold the syndrome, so no separate ancillas are needed.
+# For the paper: one of the two codes every daily run uses. It measures nothing until the end, so it needs no if blocks
+# on the machine
 from qiskit import QuantumCircuit, QuantumRegister
 
 # Reuse the encoding and the gate handling from bit_flip_encoded.py, so the only difference is the correction

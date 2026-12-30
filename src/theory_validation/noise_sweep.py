@@ -25,6 +25,10 @@
 #     are noisy here, so this is the one where what a code costs counts against it. Only no correction has a formula
 #     (see plain_theory), which checks the noise model. Each code is compared with it.
 #
+# For the paper: background. On the simplest noise, it shows why a break-even exists at all: starting in |0> or |1>, a
+# code only pays off once the circuit is long enough for the errors it fixes to outweigh the ones its own gates add. Its
+# results aren't saved in the repo, so run it again before using one of its numbers or plots.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (simulate_single, simulate_both), 2.
 # working out the results (single_rows, both_rows), 3. writing the results (printing, the CSV files and the plots).
 # run_single() and run_both(), at the bottom, do them in order.
@@ -407,12 +411,14 @@ def plot_wins(rows, readout, ratio, path):
     all_states = list(dict.fromkeys(row["states"] for row in mine))
     p_values, gate_counts = sorted({row["p"] for row in mine}), sorted({row["gates"] for row in mine})
     lookup = {(row["code"], row["states"], row["gates"], row["p"]): row for row in mine}
+    # From the code far ahead (-1) through a tie to no correction far ahead (1), as advantage() scores a cell
     cmap = LinearSegmentedColormap.from_list("wins", [WIN_COLOR, TIE_COLOR, LOSE_COLOR])
 
     fig, axes = plt.subplots(len(codes), len(all_states), figsize=(5.8 * len(all_states), 3.9 * len(codes) + 1),
                              squeeze=False, sharex=True, sharey=True)
     for row_of_axes, name in zip(axes, codes):
         for ax, states in zip(row_of_axes, all_states):
+            # A grid of cells, a row for each number of gates and a column for each p, coloured by who wins
             cells = [[lookup[name, states, num_gates, p] for p in p_values] for num_gates in gate_counts]
             ax.pcolormesh([[advantage(cell) for cell in line] for line in cells], cmap=cmap, vmin=-1, vmax=1,
                           edgecolors="white", linewidth=2)
@@ -434,6 +440,7 @@ def plot_wins(rows, readout, ratio, path):
         row_of_axes[0].set_ylabel("id gates", color=MUTED)
     fig.suptitle(f"Where each code beats no correction: noise on every gate ({ratio:g}p on 2-qubit gates), "
                  f"measurement error {readout:g}", color=INK)
+    # The colour scale as a legend, five steps of it
     levels = [(-1, "10x lower error"), (-0.5, "3x lower"), (0, "too close to call"), (0.5, "3x higher"),
               (1, "10x higher error")]
     fig.legend(handles=[Patch(color=cmap((level + 1) / 2), label=label) for level, label in levels], frameon=False,
@@ -453,6 +460,7 @@ def plot_lines(rows, readout, ratio, gate_counts, path):
                              figsize=(3.9 * len(gate_counts), 3.3 * len(all_states) + 0.8))
     for row_of_axes, states in zip(axes, all_states):
         for ax, num_gates in zip(row_of_axes, gate_counts):
+            # One line for no correction and one for each code, over p
             for name in codes:
                 line = sorted((row for row in mine
                                if row["code"] == name and row["states"] == states and row["gates"] == num_gates),

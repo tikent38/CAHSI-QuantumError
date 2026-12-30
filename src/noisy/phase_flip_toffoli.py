@@ -1,6 +1,7 @@
 # phase_flip_toffoli.py
 # The same phase-flip code as phase_flip_encoded.py, but the error is corrected with a Toffoli (CCNOT) gate
 # inside the circuit instead of measuring ancillas and using if blocks.
+# For the paper: the other of the two codes every daily run uses
 
 # Reuse the encoding and the gate handling from phase_flip_encoded.py, and the Toffoli correction from
 # bit_flip_toffoli.py, so the code is built exactly the same way as the bit-flip one

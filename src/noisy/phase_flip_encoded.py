@@ -3,6 +3,9 @@
 # encode, apply the circuit's gates, measure the syndrome, and correct the phase-flipped qubit.
 # This is the bit-flip code done in the |+>, |-> basis: every step is the bit-flip version with H around it.
 # See notes/error_codes.md for the theory, and code_parts.py for the steps the codes share
+#
+# For the paper: the Toffoli version that every daily run uses (phase_flip_toffoli.py) takes its encoding, gates and
+# decoding from here. This file's own way of correcting, with if blocks, isn't run for it
 from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
 from qiskit.circuit.library import XGate, ZGate
 
