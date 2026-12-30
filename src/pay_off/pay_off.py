@@ -7,6 +7,11 @@
 # (PICK_QUBITS). Plots the errors and writes them to CSV files, in a folder for each backend. This file only says
 # which experiments to run: pay_off_common.py, shared with pay_off_h.py, runs them, works out the pay-off points and
 # writes the results. Change the experiment in the settings block at the bottom of the file
+#
+# For the paper: already run, but not by starting this file. pay_off_parallel.py takes the experiment set up here and
+# runs it on eight machines' noise models, several at a time, since one after another takes far longer. It is the
+# background to research question 2: it shows how much the pay-off point changes from machine to machine, before any of
+# it was checked on a real one
 from functools import partial
 
 from pay_off_common import CSV_DIR, GATE_SETS, IMAGE_DIR, Experiment, gate_set_label, run_backends
@@ -48,8 +53,9 @@ if __name__ == "__main__":
     # Which fake backends to run on, one after another: any of compare_backends.py's BACKENDS, e.g. "fez", "torino",
     # "kingston", "marrakesh", "brisbane", "sherbrooke", "washington", "kolkata". Each gets its own CSV and plot folder
     BACKENDS_TO_RUN = ["brisbane"]
-    GATE_SETS_TO_RUN = ["id"]   # "id" = only waiting (see compare_fez.py's GATE_SETS)
-    #GATE_SETS_TO_RUN = ["repeat"]
+    # The test circuits, any of compare_fez.py's GATE_SETS, e.g. "id" = only waiting, "y" = only Y gates,
+    # "repeat" = X, Y and Z in order, over and over
+    GATE_SETS_TO_RUN = ["id"]
     MAX_GATES = 1500        # stop counting here if a code still hasn't paid off
     SHOTS = 5000           # shots per run, at every number of gates
     SEED = 3               # fixes the test circuit, the transpiler and the simulator (same SEED = same results)

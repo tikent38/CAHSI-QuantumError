@@ -3,6 +3,9 @@
 # pieces that repeat across plots and printed tables, saving plots, and writing and reading CSV and text files. Each
 # plot and printed table itself stays in its own script, since every one is different. Everything here is for part
 # 3 of an experiment, writing its results (see notes/code_guide.md).
+#
+# For the paper: every plot, CSV file and report its scripts make is written with this file
+#
 # To use it from a script in another folder of src/:
 #     sys.path.insert(0, os.path.join(HERE, "..", "output_tools"))
 #     from output_tools import COLORS, INK, MUTED, pyplot, read_csv, save_plot, style, write_csv, write_text

@@ -11,6 +11,9 @@
 #   jobs/             each job's own CSV files
 # Change the experiment in the settings block at the bottom of the file
 #
+# For the paper: already run. This is what ran pay_off.py's experiment on eight machines' noise models, the background
+# to research question 2; reports/pay_off_table.md has the results
+#
 # The file is in three parts, each under a banner: 1. running the experiment (one process per job), 2. working out the
 # results (inside each job), 3. writing the results (merge). run_all(), at the bottom, does them in order.
 import os

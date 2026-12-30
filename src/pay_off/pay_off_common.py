@@ -6,6 +6,9 @@
 # pay_off_parallel.py runs pay_off.py's experiments through run() here, one process each, and pay_off_report.py reads
 # the CSV files this writes (see backend_folder for where they go)
 #
+# For the paper: already run, as part of pay_off.py. mapping_pay_off.py also takes its rule for when a code has paid off
+# from here (IN_A_ROW)
+#
 # The file is in three parts, each under a banner: 1. running the experiment (find_pay_off), 2. working out the results
 # (update_pay_offs, the pay-off rule), 3. writing the results (the printed table, the plots and the CSV files). run(),
 # at the bottom, does them in order.

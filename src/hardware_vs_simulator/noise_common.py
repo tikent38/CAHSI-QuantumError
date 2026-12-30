@@ -9,6 +9,7 @@
 #     simulator_predicted.py      the circuit's error calculated exactly from the simulator's noise model
 #     simulator_measured.py       the circuit's error from actually running it on the simulator
 #     calibration_predicted.py    the circuit's error calculated exactly from the real calibration file
+# For the paper: the daily runs read every calibration with this file's load_calibration
 import os
 import sys
 

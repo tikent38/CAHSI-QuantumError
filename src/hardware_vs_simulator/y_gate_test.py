@@ -92,6 +92,7 @@ def plot_y_test(qubits, results, num_gates, start_bit, shots, path):
     # calibration predicted (shows how the real machine differs). Log scale: the errors span a wide range
     plt = pyplot()
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(16, 9), sharex=True)
+    # The simulator's prediction is in both, to compare the other two with
     predicted = [results[q]["sim_predicted"] for q in qubits]
     for ax in (top, bottom):
         ax.plot(qubits, predicted, "-", color=COLORS[0], lw=1.5, label="simulator predicted (from its model)")
@@ -109,6 +110,7 @@ def plot_y_test(qubits, results, num_gates, start_bit, shots, path):
     top.set_title(f"Simulator check: {num_gates} Y gates starting in |{start_bit}>, predicted vs measured "
                   f"({shots} shots, bars = ± shot noise)", color=INK, fontsize=10, loc="left")
 
+    # The real machine's side: only the qubits the calibration file has numbers for
     cal = [q for q in qubits if results[q]["cal_predicted"] is not None]
     bottom.plot(cal, [results[q]["cal_predicted"] for q in cal], "o", color=COLORS[2], ms=4, mec="white", mew=0.6,
                 label="calibration predicted (real machine today)")

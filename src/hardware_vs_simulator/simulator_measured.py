@@ -39,7 +39,7 @@ def y_test_circuit(backend, qubit, ops):
 def make_simulator(backend):
     # The Fez noise simulator. density_matrix applies every noise channel exactly instead of sampling which error
     # happened, so the only randomness left is from the limited number of shots, as on the hardware.
-    # max_parallel_experiments=0 lets Aer run as many circuits at once as the computer has cores (supposedly)
+    # max_parallel_experiments=0 lets Aer run as many circuits at once as the computer has cores
     return AerSimulator.from_backend(backend, method="density_matrix", max_parallel_experiments=0)
 
 

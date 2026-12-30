@@ -3,6 +3,9 @@
 # number from a real ibm_fez calibration file, for every qubit. Writes CSV files, a plot with the qubits that are far
 # off labelled, and good_qubits.md: the qubits where the simulator matches the real machine
 #
+# For the paper: already run. It is the background to research question 3: how far IBM's own noise model of Fez has
+# drifted from the machine, which is why the daily runs build a simulator from each day's calibration.
+#
 # The file is in three parts, each under a banner: 1. collecting the data (simulator_model, simulator_cz, and
 # noise_common.py's load_calibration), 2. working out the results (compare_models, compare_cz, good_qubit_lists), 3.
 # writing the results (printing, the CSV files, good_qubits.md and the plot). run(), at the bottom, does them in order.
