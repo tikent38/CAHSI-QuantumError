@@ -13,6 +13,7 @@ A repository for the CAHSI project: **Reproducible Benchmarking of Small Quantum
 3. Count how many gates a circuit needs before a code beats no correction (its *pay-off point*) on the noise simulators of 8 IBM machines (`src/pay_off/`).
 4. Test whether *which qubits* a circuit runs on matters more than whether it uses a code (`src/qubit_mapping/`).
 5. Run the codes on IBM's real 156-qubit `ibm_fez`, and check how closely its simulator matches it (`src/real_hardware_runs/`, `src/hardware_vs_simulator/`, `src/simulator_noise_sources/`).
+6. Run one fixed set of circuits on two real machines, `ibm_fez` and `ibm_kingston`, again on many days, and test what can predict where a code starts to help (`src/qubit_mapping/`). This is the work behind [the paper](#the-paper).
 
 **What we've found so far.**
 
@@ -24,7 +25,8 @@ A repository for the CAHSI project: **Reproducible Benchmarking of Small Quantum
 - **That also makes backends hard to compare.** Every backend's qubits have different noise, so a backend's pay-off point depends on which of its qubits run the circuit as much as on the backend. The pay-off table runs each backend on the qubits whose noise is closest to the Fez defaults' (`PICK_QUBITS = "like fez"`), but no match is exact: the table lists each backend's qubits and their noise.
 - **The Toffoli versions do better than the if-block versions.** On Fez they take 13 two-qubit gates instead of 24, need no ancillas, and measure only once, at the end. The if-block versions read the syndrome partway through and fix the qubit by what they read, so a misread syndrome "fixes" a healthy qubit: under measurement noise alone that nearly doubles their error on `|0>` and `|1>`, while the Toffoli versions fail no more often than no correction. The later experiments all use the Toffoli versions.
 - **The Shor code only beat no correction where its gates were free.** It applies an X as a Z on all 9 qubits, which adds no noise (see below), so on X circuits its error stays at its fixed cost: 0.016 on Fez with the Toffoli correction and 0.18 with if blocks, which no correction passes after about 50 X gates and somewhere between 500 and 1500 X gates. On Y and Z circuits, where each gate is an X on all 9 qubits, it was worse than no correction at every number of gates tried, and the gap grew: at 1500 Y gates, 0.44 with the Toffoli correction against 0.25. Encoding and correcting it also take far more two-qubit gates on Fez: 64 with a Toffoli and 287 with if blocks, against 13 for the 3-qubit Toffoli codes. These numbers are from single `compare_fez.py` runs (2000 shots, seed 3), not from the committed results.
-- **The real machine differs from its simulator.** The Fez simulator's noise numbers match a real `ibm_fez` calibration within a factor of 2 in every area checked on only 13 of its 156 qubits ([`good_qubits.md`](src/hardware_vs_simulator/reports/good_qubits.md)). On the real machine, one job so far found that using a code changed the error about twice as much as picking the qubits, while the simulator predicted the qubits would matter far more. That was mostly because a few qubits that looked very bad in the 4-day-old calibration file the job was ranked from weren't nearly as bad when it ran. See [`mapping_hardware_ibm_fez_y_200.md`](src/qubit_mapping/reports/mapping_hardware_ibm_fez_y_200.md).
+- **The real machine differs from its simulator.** The Fez simulator's noise numbers match a real `ibm_fez` calibration within a factor of 2 in every area checked on only 13 of its 156 qubits ([`good_qubits.md`](src/hardware_vs_simulator/reports/good_qubits.md)). The first qubit-mapping job on the real machine (November 17) found that using a code changed the error about twice as much as picking the qubits, while the simulator predicted the qubits would matter far more. That was mostly because a few qubits that looked very bad in the 4-day-old calibration file the job was ranked from weren't nearly as bad when it ran. See [`mapping_hardware_ibm_fez_y_200.md`](src/qubit_mapping/reports/mapping_hardware_ibm_fez_y_200.md). The daily runs since then don't show that (next point).
+- **On two real machines, the qubits matter more than the code, and where a code starts to help is hard to predict.** This is from the first 7 daily runs (4 on Fez, 3 on Kingston, December 18 to 29, 2026), at 200 Y gates unless it says otherwise. Which placement a code ran on made up 41% to 84% of the spread in error, and whether it was used at all 0% to 21%. The rest is the code helping more on some placements than on others. By 400 gates the codes had beaten no correction on the same qubit in 29 of 32 results on Kingston but only 7 of 40 on Fez. On Fez, one placement didn't break even by 400 gates on the first day, then did at 143, 317 and 70 gates on the next three. Where the difference was clear, a simulator built from the calibration saved just before each run called the winner right 72% of the time on Fez and 45% on Kingston, and the probe did the opposite, 37% and 84%. The best guide was what the same placement did in its last run, 95% and 94%. That only works for a placement that has run before, though, and on Fez always guessing that the code won't help does as well. Few runs are in yet, and many of the results are read out on the same one or two qubits. See [`panel_analysis_y_200.md`](src/qubit_mapping/reports/panel_analysis_y_200.md).
 
 **Things to know when reading the results.**
 
@@ -41,6 +43,54 @@ A repository for the CAHSI project: **Reproducible Benchmarking of Small Quantum
 The reasoning behind each choice, and what these results can't show, are in [`notes/experiment_decisions.md`](notes/experiment_decisions.md).
 
 **New to the project?** Start with [`notes/code_guide.md`](notes/code_guide.md): how the code fits together, what order to read it in, and the words it uses. Every experiment script is split into the same three marked parts: running the experiment, working out the results, and writing the results (CSV files, plots and reports). The guide shows where each experiment's parts are. The rest of this README says how to install and run everything.
+
+## The paper
+
+The current work is for a paper on one question: **can you tell beforehand whether a small error-correction code will help on a real machine?** Whether it helps depends on which qubits each side gets, how long the circuit is, and what day it runs. So "this code beats no correction" can't be reproduced unless all three are given. The paper measures how much each one matters, by running the same circuits on two real machines on many days. Then it tests what could have predicted the results.
+
+It asks five questions. The *break-even* is the number of gates from which a code beats no correction.
+
+1. How much of a code's error comes from which qubits it runs on, and how much from the choice of code?
+2. How far does the break-even move when each side gets different qubits?
+3. Can a simulator built from the machine's own calibration that day predict the machine, and how fast does it go stale?
+4. How good are the qubits Qiskit picks by itself, next to the best ones by the calibration?
+5. Can a small probe (a few circuits with no code in them) predict where a code breaks even?
+
+### The scripts it runs on
+
+All of these are in `src/qubit_mapping/`. Only `mapping_panel_hardware.py` uses the real machines' time.
+
+| Script | When it runs | What it does | What it gives the paper |
+|---|---|---|---|
+| `calibration_snapshot.py` | Every day | Saves both machines' calibrations, the error rates IBM measures each day | Question 3: calibrations from the days before each run, to see how fast they go stale |
+| `mapping_panel_hardware.py` | On run days, one machine at a time, about 70 to 85 s of QPU time | Runs the same set of circuits every time, plus that day's best picks, Qiskit's picks and the probe | The hardware data for all five questions |
+| `panel_analysis.py` | After each run | Puts every run together and works out the answers | The results, with a section for each question: [`panel_analysis_y_200.md`](src/qubit_mapping/reports/panel_analysis_y_200.md) |
+| `probe_joint.py` | After each run | Checks the probe's raw shots for qubits that flip together | Question 5: whether the probe's main assumption holds, that a code's qubits flip independently |
+| `probe_check.py` | Once for each machine, and again as calibrations build up | Tries the probe on a simulator, where the right break-even is known | Question 5: whether the method works at all, before trusting it on a machine |
+| `probe_model.py` | Not run by itself | The math that turns the probe's results into a break-even | Question 5: the method |
+
+How to run them, and what every setting does, is under [The daily runs on the real machines](#the-daily-runs-on-the-real-machines).
+
+### Finished experiments it draws on
+
+| Script | What it gave the paper |
+|---|---|
+| `src/qubit_mapping/mapping_sweep.py` | Where question 1 comes from. On the simulator, the qubits made up 54% of the spread in error and the code 8% |
+| `src/qubit_mapping/mapping_pay_off.py` | Question 2 on the simulator: a code broke even within 26 gates or never, depending on which qubits each side got |
+| `src/pay_off/pay_off_parallel.py` | More on question 2: break-evens on the simulators of 8 machines |
+| `src/hardware_vs_simulator/model_check.py` | Where question 3 comes from: IBM's own simulator of Fez matches the real machine on only 13 of 156 qubits |
+| `src/qubit_mapping/mapping_hardware.py` and `mapping_sweep_hardware.py` | The two pilot jobs on the real Fez (November 2026). They showed that one job on one day can't tell a wrong simulator from a machine that has drifted, which is why the paper repeats its runs |
+| `src/theory_validation/` | That the codes do what theory says, so a bad result on a machine isn't a mistake in the circuits |
+
+The daily runs also share code with the rest of the repository: the test circuit and the two Toffoli codes (`src/noisy/`), connecting to IBM (`src/real_hardware_runs/hardware_common.py`), reading calibrations (`src/hardware_vs_simulator/noise_common.py`), and writing plots and files (`src/output_tools/`).
+
+Every script the paper uses says what it is for at the top, in a line that starts with "For the paper". This lists them all:
+
+```bash
+grep -rn "For the paper" src --include="*.py"
+```
+
+These parts of the repository aren't used for it: the codes on a perfect simulator (`src/noiseless/`), the Shor codes, circuits with H gates (`pay_off_h.py`), the first runs on the real Fez (the three `*_hardware.py` scripts in `src/real_hardware_runs/`), and splitting an error into its sources (`src/simulator_noise_sources/` and `y_gate_test.py`).
 
 ## Getting started
 
@@ -122,12 +172,16 @@ CAHSI-QuantumError/
     │   ├── mapping_hardware.py       # the best and worst mappings on the real ibm_fez, ranked from a calibration file
     │   ├── mapping_hardware_pay_off.py # mapping_pay_off.py's plots for the ibm_fez run, simulator against machine
     │   ├── mapping_sweep_hardware.py # the sweep's good, average and poor mappings on the real ibm_fez, same shots
-    │   ├── mapping_panel_hardware.py # one fixed panel of mappings on the real machine, run again on many days
-    │   ├── calibration_snapshot.py   # saves the machine's calibration in the downloaded file's form (no QPU time)
-    │   ├── panel_runs/               # mapping_panel_hardware.py's panel, every run's files, and all_runs.csv
+    │   ├── mapping_panel_hardware.py # the daily run on the real machine: a day-1 set, each day's picks, the probe
+    │   ├── probe_model.py            # the probe's model: per-qubit flip rates, and where a code breaks even
+    │   ├── probe_check.py            # the probe tested on the calibration data simulator (no QPU time)
+    │   ├── probe_joint.py            # do the probe's qubits flip independently? from its raw bits (no QPU time)
+    │   ├── panel_analysis.py         # every daily run together: the five research questions (no QPU time)
+    │   ├── calibration_snapshot.py   # saves the machines' calibrations in the downloaded file's form (no QPU time)
+    │   ├── panel_runs/               # mapping_panel_hardware.py's panels, every run's files, all_runs.csv
     │   ├── csvs/                     # results, the ibm_fez calibration files, and calibrations/ (the saved ones)
     │   ├── images/
-    │   └── reports/                  # mapping_sweep_<gate set>_<gates>.md and mapping_pay_off_<gate set>_<gates>.md
+    │   └── reports/                  # one per script; panel_analysis_y_200.md has the paper's results so far
     ├── output_tools/                 # shared by every script that writes files
     │   └── output_tools.py           # plot colors and style, plot and printing helpers, CSV and text files
     ├── real_hardware_runs/           # the bit-flip and phase-flip codes on the real ibm_fez
@@ -161,7 +215,7 @@ What each directory is for:
 - **`src/noisy/`**: The codes built to protect any 1-qubit circuit, run on a noise simulator next to the same circuit with no correction.
 - **`src/theory_validation/`**: Runs the codes under noise whose strength is set by hand, instead of a backend's fixed noise. Checks their failure rates against the theory formulas, and sweeps the strength of X, Z, depolarizing and measurement noise to see when a code helps.
 - **`src/pay_off/`**: Runs `compare_backends.py` at many numbers of gates for the chosen backends and gate sets, and plots the error with no correction next to the Toffoli bit-flip and phase-flip codes, to show where each code starts paying off.
-- **`src/qubit_mapping/`**: Runs one test circuit on the simulator with no correction on every Fez qubit, and with the Toffoli bit-flip and phase-flip codes on every way of placing their 3 qubits on connected Fez qubits. Shows how much of the difference in logical error comes from the mapping, and how much from the choice of code. Then lists each option's best and worst mappings, and finds when the codes pay off on good or bad qubits against no correction on good or bad qubits. Finally it runs the best and worst mappings on the real ibm_fez, ranked from a calibration file, to see whether the mapping matters as much there, and a good, average and poor mapping of each option from the sweep, with the same circuits and shots on the simulator and the machine.
+- **`src/qubit_mapping/`**: Runs one test circuit on the simulator with no correction on every Fez qubit, and with the Toffoli bit-flip and phase-flip codes on every way of placing their 3 qubits on connected Fez qubits. Shows how much of the difference in logical error comes from the mapping, and how much from the choice of code. Then lists each option's best and worst mappings, and finds when the codes pay off on good or bad qubits against no correction on good or bad qubits. Two jobs then ran some of these on the real ibm_fez, to see whether the mapping matters as much there: the best and worst mappings, ranked from a calibration file, and a good, average and poor mapping of each option from the sweep, with the same circuits and shots on the simulator and the machine. Its daily runs, on ibm_fez and ibm_kingston, repeat one set of circuits on many days and test what can predict where a code breaks even. They are the data for [the paper](#the-paper).
 - **`src/output_tools/`**: Shared code every script uses for printing tables, writing CSV and text files, and drawing and saving plots, so they all look the same.
 - **`src/real_hardware_runs/`**: Runs the bit-flip and phase-flip codes on the real ibm_fez through IBM Quantum, next to the same circuits on the simulator. Saves every result and job ID.
 - **`src/simulator_noise_sources/`**: Simulator only: splits each Fez qubit's error into its sources (readout, gate, T1, T2) to show which ones matter most.
@@ -433,38 +487,63 @@ RESUME = False            # True gets the results of the job this script submitt
 - **Running it again.** Every run submits a new job, and the earlier job's `csvs/` files are kept, renamed with its job ID. The job ID is saved as soon as it is submitted, so if you stop waiting (Ctrl+C), set `RESUME = True` and run the script again to get the results.
 - **Results**, with `<name>` standing for `mapping_sweep_hardware_ibm_fez_y_500`: `csvs/<name>.csv` (every circuit, with its error in the sweep, on the simulator, from the calibration file and on the machine), `csvs/<name>_job.json` (the job and its plan), `reports/<name>.md` and `images/<name>.png`.
 
-### One panel of mappings, run on many days
+### The daily runs on the real machines
 
 ```bash
-python src/qubit_mapping/mapping_panel_hardware.py
-python src/qubit_mapping/calibration_snapshot.py
+python src/qubit_mapping/calibration_snapshot.py     # every day, both machines (no QPU time)
+python src/qubit_mapping/mapping_panel_hardware.py   # on run days, one machine at a time
+python src/qubit_mapping/panel_analysis.py           # any time: every run together (no QPU time)
+python src/qubit_mapping/probe_check.py              # once, and again as calibrations build up (no QPU time)
+python src/qubit_mapping/probe_joint.py              # after a run: the probe's raw bits, flips counted together (no QPU time)
 ```
 
-The two jobs above each ran on one day, with the mappings picked from the ends of a ranking. `mapping_panel_hardware.py` runs one fixed panel of mappings again and again, so the runs can be compared across days: how well does the machine's own calibration, taken just before a run, predict which mappings do well? How much does each mapping change from day to day? Does the noise model that ships with Qiskit still predict anything? And do Qiskit's own choice of qubits, and the choice of using a code or not, hold up on the machine?
+The two jobs above each ran on one day. `mapping_panel_hardware.py` runs on Fez and Kingston again and again, so the runs can be compared across days. They answer [the paper](#the-paper)'s research questions: how much of a code's error comes from the placement and how much from the code, how far the break-even point moves with the qubits, how well the calibration data simulator (a noise simulator built from the calibration saved just before the run) predicts the machine and how fast it goes stale, how Qiskit's own placement compares with the calibration's, and whether a short probe can predict where a code breaks even.
 
-- **The panel** is picked the first time the script runs, from that day's calibration: every mapping is ranked as in `mapping_hardware.py`, and `PER_OPTION` mappings of each option are taken spread evenly from the best to the worst, not only the two ends (the first `mapping_hardware.py` job showed that the ends are where a calibration's mistakes collect). No correction also runs on the qubit each code mapping is read out on, and each option on the qubits Qiskit picks for it that day. The panel is saved in `panel_runs/<machine>_<gate set>_<gates>/panel.json` (and `panel.csv`, to read), and every later run uses it. `NEW_PANEL = True` picks a new one.
-- **Qiskit's pick** is where Qiskit's own noise-aware layout pass, `VF2PostLayout`, moves each circuit: the pass Qiskit's transpiler runs after routing at optimization levels 1 to 3, with the limits of its default level. It scores placements by the gate and readout errors the machine lists, but not by T1 and T2, so it can disagree with the simulator. Every run adds each option on that day's pick.
-- **Every run** saves the machine's calibration just before submitting (in `csvs/calibrations/`), predicts every circuit's error from it and from the noise model as it ships (FakeFez's numbers), leaves out any panel mapping the machine can't run that day, and submits everything as one job. Like the other hardware scripts, it submits as soon as the circuits are built, with no prompt and no time cap. It prints about how much QPU time the job will take first: about 130 circuits at 1000 shots is about 40 s.
-- **Each run's files** go in a folder of their own, `panel_runs/<panel>/runs/<time submitted>/`: `job.json` (the job, its plan and each circuit's predicted errors), `circuits.qpy` (the circuits that ran, so they can be predicted again later from another day's calibration), `results.csv`, `report.md` and `plot.png`. `panel_runs/<panel>/all_runs.csv` has every run's results together, and is rebuilt after each run. `RESUME = True` gets the results of the run submitted last.
-- **Other machines:** `BACKEND_NAME = "ibm_kingston"` runs the same experiment on Kingston, which has the same wiring as Fez and is free on the Open Plan since March 2026. Its panel is separate, and its predictions start from FakeKingston.
+- **Every run ranks every mapping** (no correction on each qubit, both Toffoli codes on every placement) by the error the calibration data simulator predicts at `NUM_GATES`, and takes the calibration's picks from the ranking: the best qubit for no correction, the `PROTECTING` best placements of each code read out on that very qubit (so the code protects it), and each code's best placement anywhere, with no correction on the qubit it is read out on. These run at every length in `LENGTHS`, for break-even.
+- **The day-1 set** is picked on a machine's first run and runs again on every run after it, so the same mappings can be followed from day to day: that day's calibration picks, each option on the qubits Qiskit picked that day, and `PER_OPTION` mappings of each option spread evenly from the best to the worst of the ranking (the fairest test of the predictions, since the picks are all predicted low). It is saved in `panel_runs/<machine>_<gate set>_<gates>/panel.json` (and `panel.csv`). `NEW_PANEL = True` picks a new one.
+- **Each day's picks** run on top of it: that day's calibration picks and Qiskit's picks. A mapping that is in both runs once, with both labels.
+- **The predicted break-even** (`PREDICT_BREAK_EVEN`): the calibration data simulator works out each calibration code pick's error curve from 0 to 1000 gates against no correction on its readout qubit, and the code and its partner also run at the length where the curves cross. IBM's model gets the same curves, for the report.
+- **Past 400 gates** (`FAR_LENGTHS`, `FAR_MAPPINGS`): on Fez, four of the day-1 code placements and no correction on their readout qubits also run at 800 and 1600 gates. By December 30, 33 of Fez's 40 code results hadn't broken even by 400 gates, so nothing had checked a prediction further out. The four were chosen that day, before any had run past 400 gates: each code on qubits 7, 8 and 9, whose own errors put the break-even between 400 and 1600 gates in 3 of 4 runs, and each code's best placement anywhere on day 1. Kingston has none, since its codes break even by 400 gates or look like they never will. 28 more circuits, about 10 s of QPU time.
+- **The probe** (`PROBE`, see `probe_model.py`): 12 more circuits that run the test gates on every usable qubit at once, with no code, read out normally (bit flips) and with an H before and after (phase flips), at `PROBE_LENGTHS`. From them each qubit gets a readout error and a per-gate flip chance, which give a third prediction of each code's break-even.
+- **The probe on halves** (`HALF_PROBE`): 12 more circuits, the probe again on each half of the chip on its own, read out normally only. The heavy-hex wiring splits into two halves (about 90 and 64 qubits) with no connection inside either, so no qubit has a driven neighbour, as a lone qubit with no correction doesn't. Its rates go to no correction, and the all-at-once rates stay with the codes. It tests whether the probe's miss on Fez comes from driving every qubit at once. About 4 s of QPU time.
+- **The probe at short lengths** (`SHORT_PROBE_LENGTHS`): 24 more circuits, the probe and its halves at 20, 50 and 100 gates too, to find out how short a probe can be. The probe's main break-even still comes from `PROBE_LENGTHS` alone, so every run stays comparable. About 7 s of QPU time.
+- **Qiskit's pick** is where Qiskit's own noise-aware layout pass, `VF2PostLayout`, moves each circuit: the pass Qiskit's transpiler runs after routing at optimization levels 1 to 3, with the limits of its default level. It scores placements by the gate and readout errors the machine lists, but not by T1 and T2, so it can disagree with the simulator.
+- **Every circuit's error is predicted two ways**: by the calibration data simulator, and by IBM's noise model as it ships with Qiskit (FakeFez or FakeKingston, whose numbers are many months old).
+- **Cost:** the script prints the plan and about how much QPU time it will take before submitting, then submits with no prompt and no time cap, like the other hardware scripts. The first 7 runs were 162 to 270 circuits at 1000 shots, and IBM charged 46 to 75 s each, about 0.28 s a circuit. A run has more circuits when that day's picks differ from day 1's. The halves, the short probe lengths and the runs past 400 gates came after those, and add 64 circuits on Fez (about 18 s) and 36 on Kingston (about 10 s). `PROTECTING = 2` and `LENGTHS = [50, 200, 400]` make a run cheaper.
+- **Each run's files** go in `panel_runs/<panel>/runs/<time submitted>/`: `job.json` (the plan and each circuit's predicted errors), `circuits.qpy` (the circuits, so they can be predicted again from other days' calibrations), `results.csv`, `probe.csv`, `probe_bits.npz` (every shot of the probe as read, so any three connected qubits can be read as a repetition code decoded by majority vote, flips that come together included), `ranking.csv` (the day's predicted error of every mapping), `report.md` and `plot.png`. `all_runs.csv` and `all_probes.csv` in the panel folder have every run together. `RESUME = True` gets the results of the run submitted last. `FETCH_PROBE_BITS = True` gets `probe_bits.npz` from IBM Quantum for earlier runs that don't have it (the first two runs were saved before it existed), on every machine, with no QPU time.
 
 ```python
 BACKEND_NAME = "ibm_fez"  # or "ibm_kingston"; "fake_fez" tries the whole script on your own machine
 GATE_SET = "y"            # the test circuit
-NUM_GATES = 200           # gates in the test circuit
+NUM_GATES = 200           # gates in the test circuit (the length everything runs at)
+LENGTHS = [50, 100, 200, 400]   # the calibration's picks also run at these, for break-even
+PREDICT_BREAK_EVEN = True # each calibration code pick also runs at its predicted break-even
+FAR_LENGTHS = [800, 1600] # the placements in FAR_MAPPINGS (four, on Fez only) also run at these; [] = none
+PROBE = True              # also run the probe
+PROBE_LENGTHS = [0, 200, 400]   # the probe's lengths
+SHORT_PROBE_LENGTHS = [20, 50, 100]   # the probe also runs at these, to see how short it can be; [] = none
+HALF_PROBE = True         # also the probe on each half of the chip, no two qubits connected (12 more circuits)
 START_STATES = [0, 1]     # every mapping runs once from each
-PER_OPTION = 12           # when picking the panel: how many mappings of each option, spread from best to worst
-HEAD_TO_HEAD = True       # when picking the panel: also no correction on each code mapping's readout qubit
+PER_OPTION = 6            # the day-1 set's mappings of each option, spread from best to worst
+PROTECTING = 3            # each code's best placements read out on the best qubit
+HEAD_TO_HEAD = True       # also no correction on each code mapping's readout qubit
 USE_QISKIT = True         # also run each option on the qubits Qiskit's own layout picks that day
 SHOTS = 1000              # shots per circuit
 SEED = 3                  # the transpiler seed
-NEW_PANEL = False         # True picks a new panel from today's calibration
+NEW_PANEL = False         # True picks a new day-1 set from today's calibration
 RESUME = False            # True gets the results of the run submitted last
+FETCH_PROBE_BITS = False  # True gets earlier runs' probe bits from IBM instead of a new run (no QPU time)
 ```
 
-`calibration_snapshot.py` saves a machine's calibration the same way, without running anything, so it uses no QPU time. Its CSV file has the same columns as the one downloaded from IBM Quantum, so `mapping_hardware.py` and `mapping_sweep_hardware.py` can read it too, and IBM's numbers as they came are kept next to it as JSON. Running it on the days between panel runs builds up a record of how the machine drifts, so a run can later be predicted from a calibration taken 1, 3 or 7 days before it. `WHEN` asks for the calibration that was in force at an earlier time instead; IBM's API offers that, but it hasn't been tried on this account yet.
+`calibration_snapshot.py` saves the calibration of each machine in `BACKEND_NAMES` (Fez and Kingston), without running anything, so it uses no QPU time. If one machine is offline, the others are still saved. Its CSV file has the same columns as the one downloaded from IBM Quantum, and IBM's numbers as they came are kept next to it as JSON. Running it once a day builds up the record the staleness check needs: each run predicted again from calibrations taken 1, 2, 3, 5, 7, 14 and 28 days before it.
 
-The panel script has been checked on `fake_fez` only: two runs, the second reusing the first's panel, with the saved calibration giving exactly FakeFez's own predictions, and the report remade the same from the saved files.
+`panel_analysis.py` reads every machine's runs and writes `reports/panel_analysis_y_200.md`, two plots and `csvs/panel_analysis_y_200_break_even.csv`, one section per research question. The staleness check takes a minute or so per run the first time; its results are kept in each panel folder's `staleness.csv`. Section 5 scores every break-even prediction machine by machine: the models, the probe three ways (flips independent, counted together, and with no correction's rates from the halves), each pick's own runs up to 200 gates carried on to 400, the mapping's last run as it was and moved by how much the probe changed since, and the code never paying off. Each pick's shortest length isn't scored, since the probe's predictions use the code's own error there. It also sets no correction's measured error against the probe's prediction, from the whole chip and from the halves. Two more tables there: how short the probe could be (its break-evens from no gates and just one other length), and the placements that ran past 400 gates, which are scored on their own so that every other score covers the same lengths in every run.
+
+`probe_joint.py` checks the probe's one big assumption, that a code's three qubits flip independently. The probe reads every qubit in the same shot, so any three connected qubits in it are a repetition code decoded afterwards: from the raw bits (`probe_bits.npz`) it compares how often a majority of three flipped with what independent flips give, for every connected three on each chip, and works out the probe's break-even with the flips counted together (`probe_model.py`), which `panel_analysis.py` scores as "the probe, joint bits". It writes `reports/probe_joint_y_200.md`, a plot and `csvs/probe_joint_y_200.csv`.
+
+`probe_check.py` tests the probe before it is trusted: on the calibration data simulator built from each saved calibration, it compares the probe model's break-even with the simulator's own (from its full error curves), first with exact errors and then with shot noise. It writes `reports/probe_check_<machine>_y.md`.
+
+The daily run has run on the real machines 7 times so far (Fez on December 18, 22, 27 and 29, 2026, and Kingston on December 18, 23 and 29, in UTC). Its newest parts, the halves, the short probe lengths and the runs past 400 gates, have only been tried on `fake_fez`.
 
 ## Real hardware runs
 
