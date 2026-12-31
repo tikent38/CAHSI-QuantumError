@@ -8,6 +8,10 @@
 # mapping_pay_off.py and mapping_hardware.py build on this sweep. Change the experiment in the settings block at the
 # bottom of the file
 #
+# For the paper: already run. Its report is where research question 1 comes from: on IBM's model of Fez, the placement
+# made far more of the difference than the code did. The daily runs check that on the real machines, and use this file's
+# lines, placements and split of the spread.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (sweep), 2. working out the results
 # (summarize), 3. writing the results (the CSV files, the report and the plot). run(), at the bottom, does them in
 # order.
@@ -69,6 +73,7 @@ def sweep(gate_set, num_gates, seed, start_states, max_lines, backend, sim, read
     versions = test_versions(gate_set, num_gates, seed, start_states)
     test = dict(gate_set=gate_set, num_gates=num_gates)
     start = time.time()
+    # No correction on each qubit
     batch = []
     for q in range(backend.num_qubits):
         for bit, (exact_p1, plain, encoded) in versions.items():
@@ -78,6 +83,7 @@ def sweep(gate_set, num_gates, seed, start_states, max_lines, backend, sim, read
     print(f"No correction on all {backend.num_qubits} Fez qubits: {len(plain_rows)} runs done "
           f"({(time.time() - start) / 60:.1f} min)", flush=True)
 
+    # Both codes on each placement, about CHUNK circuits at a time so they fit in memory, saying how long is left
     todo = [(line, placement) for line in connected_lines(backend, max_lines) for placement in placements(line)]
     per_chunk = max(1, CHUNK // (len(CODES) * len(start_states)))
     total = len(CODES) * len(start_states) * len(todo)

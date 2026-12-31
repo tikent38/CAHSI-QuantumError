@@ -1,0 +1,618 @@
+{
+ "gate_set": "y",
+ "num_gates": 200,
+ "start_states": [
+  0,
+  1
+ ],
+ "seed": 3,
+ "per_option": 6,
+ "protecting": 3,
+ "lengths": [
+  50,
+  100,
+  200,
+  400
+ ],
+ "predict_break_even": true,
+ "probe": true,
+ "probe_lengths": [
+  0,
+  200,
+  400
+ ],
+ "head_to_head": true,
+ "picked": "2026-12-18T04:44:14+00:00",
+ "mappings": [
+  {
+   "option": "no correction",
+   "mapping": [
+    23
+   ],
+   "why": [
+    "best qubit on 2026-12-18"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.0144121593038158
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    16,
+    3,
+    23
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (1)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.01428218792369656
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    22,
+    21,
+    23
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (2)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.014889368254200246
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    23,
+    3,
+    16
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (3)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.016678431609772455
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    124,
+    125,
+    123
+   ],
+   "why": [
+    "best anywhere on 2026-12-18"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.013592692153730383
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    123
+   ],
+   "why": [
+    "same qubit as bit-flip (124, 125, 123)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.014826182783255258
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    16,
+    3,
+    23
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (1)",
+    "best anywhere on 2026-12-18"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.017064298091148518
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    22,
+    21,
+    23
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (2)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.0170933807893562
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    23,
+    3,
+    16
+   ],
+   "why": [
+    "protects best qubit on 2026-12-18 (3)"
+   ],
+   "lengths": [
+    50,
+    100,
+    200,
+    400
+   ],
+   "predicted": 0.019441625795947486
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    149
+   ],
+   "why": [
+    "Qiskit's pick on 2026-12-18"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.050387661221470086
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    149,
+    150,
+    148
+   ],
+   "why": [
+    "Qiskit's pick on 2026-12-18"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03328073294964479
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    149,
+    150,
+    148
+   ],
+   "why": [
+    "Qiskit's pick on 2026-12-18"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03365753837579639
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    37
+   ],
+   "why": [
+    "spread 1 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.023422919743562635
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    25
+   ],
+   "why": [
+    "spread 2 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03280126136597262
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    101
+   ],
+   "why": [
+    "spread 3 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.045851081651511465
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    132
+   ],
+   "why": [
+    "spread 4 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.05300718470834874
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    57
+   ],
+   "why": [
+    "spread 5 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.06758323942891031
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    18
+   ],
+   "why": [
+    "spread 6 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.1104935712829519
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    143,
+    142,
+    144
+   ],
+   "why": [
+    "spread 1 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.02120866983333889
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    60,
+    62,
+    61
+   ],
+   "why": [
+    "spread 2 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.026698578858664855
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    24,
+    23,
+    22
+   ],
+   "why": [
+    "spread 3 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.031750298864481476
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    154,
+    153,
+    155
+   ],
+   "why": [
+    "spread 4 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03765756573313145
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    6,
+    5,
+    4
+   ],
+   "why": [
+    "spread 5 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.046338879399638155
+  },
+  {
+   "option": "bit-flip, Toffoli",
+   "mapping": [
+    119,
+    133,
+    132
+   ],
+   "why": [
+    "spread 6 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.1440714332803364
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    41,
+    40,
+    36
+   ],
+   "why": [
+    "spread 1 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.025013508536271635
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    53,
+    54,
+    52
+   ],
+   "why": [
+    "spread 2 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.031202970622471758
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    45,
+    46,
+    37
+   ],
+   "why": [
+    "spread 3 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03724984168014604
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    132,
+    134,
+    133
+   ],
+   "why": [
+    "spread 4 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.04375060692376374
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    32,
+    34,
+    33
+   ],
+   "why": [
+    "spread 5 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.05385042440158734
+  },
+  {
+   "option": "phase-flip, Toffoli",
+   "mapping": [
+    77,
+    84,
+    85
+   ],
+   "why": [
+    "spread 6 of 6"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.16359673452950707
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    148
+   ],
+   "why": [
+    "same qubit as bit-flip (149, 150, 148)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.05144688223923666
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    144
+   ],
+   "why": [
+    "same qubit as bit-flip (143, 142, 144)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.027539472082198615
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    60
+   ],
+   "why": [
+    "same qubit as bit-flip (60, 62, 61)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.025612817296201296
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    22
+   ],
+   "why": [
+    "same qubit as bit-flip (24, 23, 22)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.0451615043986634
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    155
+   ],
+   "why": [
+    "same qubit as bit-flip (154, 153, 155)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.048586356240321316
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    4
+   ],
+   "why": [
+    "same qubit as bit-flip (6, 5, 4)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03465391523870544
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    36
+   ],
+   "why": [
+    "same qubit as phase-flip (41, 40, 36)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.029353809818287238
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    52
+   ],
+   "why": [
+    "same qubit as phase-flip (53, 54, 52)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.02995429532967588
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    32
+   ],
+   "why": [
+    "same qubit as phase-flip (32, 34, 33)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.06257451989044349
+  },
+  {
+   "option": "no correction",
+   "mapping": [
+    77
+   ],
+   "why": [
+    "same qubit as phase-flip (77, 84, 85)"
+   ],
+   "lengths": [
+    200
+   ],
+   "predicted": 0.03647995759764162
+  }
+ ]
+}

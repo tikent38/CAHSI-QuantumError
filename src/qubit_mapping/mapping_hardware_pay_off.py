@@ -8,6 +8,8 @@
 #   right  each mapping at the job's number of gates: the simulator's error (hollow dot) and the machine's (filled dot,
 #          with one standard deviation of shot noise), joined by a line in the mapping's line style
 #
+# For the paper: already run, on the first pilot job. The daily runs' break-even at 50 to 400 gates replaces it.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (rebuilt_simulator, then
 # mapping_pay_off.py's curves), 2. working out the results (machine_errors), 3. writing the results (the report and the
 # plots). run(), at the bottom, does them in order.

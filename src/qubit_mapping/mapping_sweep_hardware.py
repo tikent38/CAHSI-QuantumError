@@ -10,6 +10,9 @@
 # All the circuits go to the machine as one job. As in mapping_hardware.py, the job's ID is saved as soon as it is
 # submitted, and RESUME = True gets the results of the job this script submitted last.
 #
+# For the paper: already run, as the second pilot job (November 21, 2026). The daily runs use its check that the machine
+# can run a circuit today (runs_on).
+#
 # The file is in three parts, each under a banner: 1. running the experiment (pick_mappings, simulate, new_job,
 # collect), 2. working out the results (analyze), 3. writing the results (the CSV file, the report and the plot).
 # run(), at the bottom, does them in order.
@@ -347,6 +350,7 @@ def report(plan, analysis, image_path):
              "differences aren't clear.", "",
              f"![simulator vs machine]({image_path})", "", "## In short", ""] + answer_lines(analysis) + [""]
 
+    # Every mapping's errors side by side
     rows = [[short_name(option), pick, mapping_text(result["mapping"]), f"{result['place']} of {result['mappings']}",
              ", ".join(map(str, result["qubits_used"])), "/".join(map(str, result["measured_on"])),
              f"{result['sweep']:.4f}", f"{result['simulator']:.4f} ± {result['simulator_sd']:.4f}",
@@ -366,6 +370,7 @@ def report(plan, analysis, image_path):
                   + "; ".join(f"{mapping_text(mapping)} for {short_name(option)}'s {pick} mapping"
                               for option, pick, mapping in plan["passed_over"]) + ".", ""]
 
+    # The QPU time, and what one job can't show
     used = plan.get("qpu_seconds_used")
     lines += ["## QPU time", "",
               "Run on this computer's simulator (a fake backend), so it used no QPU time."
@@ -393,6 +398,7 @@ def plot(plan, analysis, path):
     for option_index, option in enumerate(OPTIONS):
         color = OPTION_COLORS[option]
         for pick_index, pick in enumerate(PICKS):
+            # One mapping's column: the sweep's dash, the two dots either side of the middle, and the cross
             result, x = results[option, pick], option_index * (len(PICKS) + 1) + pick_index
             ax.plot([x - 0.35, x + 0.35], [result["sweep"]] * 2, color=MUTED, lw=1.5, zorder=1)
             ax.errorbar(x - 0.15, result["simulator"], yerr=result["simulator_sd"], fmt="o", ms=8, mfc="white",
@@ -403,6 +409,7 @@ def plot(plan, analysis, path):
                 ax.plot(x, result["calibration"], "x", ms=8, mew=2, color=INK, zorder=4)
             positions.append(x)
             labels.append(f"{pick}\n{mapping_text(result['mapping'])}")
+        # The option's name over its three columns, and a line between it and the option before
         ax.text(option_index * (len(PICKS) + 1) + 1, 1.02, option, transform=ax.get_xaxis_transform(), ha="center",
                 color=color, fontsize=10)
         if option_index:
@@ -410,6 +417,7 @@ def plot(plan, analysis, path):
     ax.set_xticks(positions, labels, fontsize=8, color=INK)
     ax.set_ylim(bottom=0)
     ax.set_ylabel("logical error", color=MUTED)
+    # The legend, under the plot
     handles = [Line2D([], [], ls="", marker="o", ms=8, mfc="white", mec=INK, mew=1.5),
                Line2D([], [], ls="", marker="o", ms=8, color=INK),
                Line2D([], [], color=MUTED, lw=1.5)]

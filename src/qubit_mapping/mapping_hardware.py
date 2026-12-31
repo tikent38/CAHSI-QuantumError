@@ -6,6 +6,11 @@
 # to answer two questions: do the mappings matter as much on the machine as on the simulator, and which matters more
 # there, picking good qubits or using a code? Every run reports the Fez qubits it ran on.
 #
+# For the paper: already run, as the first pilot job (November 17, 2026). What it showed, that one job on one day can't
+# tell drift from a wrong simulator, is why the daily runs repeat one fixed panel. They use this file's simulator built
+# from a calibration (calibrated_simulator, called the calibration data simulator in the paper), its predictions of
+# every mapping and its job files.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (new_job, collect), 2. working out the
 # results (analyze), 3. writing the results (the CSV files, the report and the plot). run(), at the bottom, does them in
 # order.
@@ -314,6 +319,7 @@ def new_job(calibration_file, gate_set, num_gates, start_states, top, compare, h
             account, seed, paths):
     # Ranks every mapping from the calibration, picks the runs and submits them to the machine as one job. Returns
     # (plan, runs, job, service), with service None on a fake backend
+    # The machine, the calibration, and the simulator built from it
     print(f"Connecting to {backend_name}...")
     machine, service = get_backend(backend_name, account)
     numbers, cz, lengths, taken = read_calibration(calibration_file)
@@ -327,6 +333,7 @@ def new_job(calibration_file, gate_set, num_gates, start_states, top, compare, h
           f"offered by {machine.name}): {left_out or 'none'}")
     backend, sim, readout = calibrated_simulator(numbers, cz, lengths, qubits, edges)
 
+    # Rank every mapping on it, and take the best and worst of each option
     print(f"\nPredicting every mapping's error at {num_gates} gates from the calibration (this takes a few minutes):")
     by_state, measured = predict_all(gate_set, num_gates, seed, start_states, backend, sim, readout, qubits)
     picked = best_and_worst(ranked(average_states(by_state)), top)
@@ -339,6 +346,7 @@ def new_job(calibration_file, gate_set, num_gates, start_states, top, compare, h
     write_csv(paths["ranks"], RANK_COLUMNS, rank_rows(picked))
     print_plan(runs, shots, machine)
 
+    # Submit them as one job, and save everything needed to read its results
     print(f"\nSubmitting {len(runs)} circuits x {shots} shots to {machine.name}"
           + (" (a fake backend, so it runs on this computer and uses no QPU time)" if service is None else ""))
     job = submit(runs, machine, shots)
@@ -750,6 +758,8 @@ def code_section(plan, analysis):
                "below), so only the code changes" if analysis["same_qubits"] else
                "no correction on qubits of the same quality, best with best and worst with worst, as in "
                "mapping_pay_off.py's match-ups")
+    # The first table: a row for each option's best mappings instead of its worst, then one for each code instead of no
+    # correction
     rows = [[f"best instead of worst mappings, {short_name(name)}", f"{effect['predicted']:+.4f}",
              f"{effect['measured']:+.4f} ± {effect['sd']:.4f}"] for name, effect in analysis["mapping_effect"].items()]
     rows += [[f"{short_name(code)} instead of no correction, {kind} placements", f"{effect['predicted']:+.4f}",
@@ -766,6 +776,7 @@ def code_section(plan, analysis):
                 "had the lower error on the machine and by how much (\"too close\" when the gap is under two standard "
                 "deviations of shot noise), then which the simulator predicted. The headers give each mapping's error "
                 "on the machine, with the simulator's in brackets.", ""])
+    # Then a table for each match-up, with how many of its pairs each code won
     for matchup, plain_list, code_list in MATCHUPS:
         lines += [f"#### {heading(matchup)}", ""] + matchup_table(analysis, matchup, plain_list, code_list) + [""]
         for code in CODES:
@@ -792,6 +803,7 @@ def same_qubits_section(analysis):
              + md_table(["code", "list", "placement", "read out on", "code: machine (sim)",
                          "no correction: machine (sim)", "the code lowers the error by: simulator", "machine"], rows,
                         "<<<<>>>>") + [""])
+    # How often each code helped, then how much of the spread was the placement and how much the code
     for code in CODES:
         mine = [pair for pair in analysis["same"] if pair["code"] == code]
         lines.append(f"- {short_name(code)} lowered the error on {sum(pair['measured'] > 0 for pair in mine)} of "
@@ -855,12 +867,14 @@ def mappings_panel(ax, plan, analysis):
     every_error = [error for entry in summary.values() for error in (entry["predicted"], entry["measured"])]
     low, high = log_limits(every_error, pad=1.5)
     markers = {"best": "o", "worst": "^"}
+    # Each mapping's marker, its option's colour. An error below the axes' start is drawn on the edge
     for key in analysis["order"]:
         entry, color = summary[key], OPTION_COLORS[key[0]]
         kind = next((which for which in KINDS if key in analysis["picked"][key[0]][which]), None)
         ax.errorbar(max(entry["predicted"], low), max(entry["measured"], low), yerr=entry["sd"],
                     fmt=markers.get(kind, "s"), ms=8 if kind else 6, mfc=color if kind else "white", mec=color,
                     mew=1.4, ecolor=color, elinewidth=1, zorder=3)
+    # The line where the machine matches the simulator, on the same log scale both ways
     ax.plot([low, high], [low, high], "--", color=MUTED, lw=1, zorder=1)
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -872,6 +886,7 @@ def mappings_panel(ax, plan, analysis):
     ax.set_ylabel(f"error measured on {plan['backend']}", color=MUTED)
     ax.set_title("Every mapping that ran (bars: ±1 standard deviation of shot noise)", color=INK, fontsize=11,
                  loc="left")
+    # The legend: a colour for each option, then what each marker means
     handles = [Line2D([], [], ls="", marker="o", ms=8, color=OPTION_COLORS[name]) for name in OPTIONS]
     labels = list(OPTIONS)
     shapes = [("o", "one of the best mappings"), ("^", "one of the worst mappings")]

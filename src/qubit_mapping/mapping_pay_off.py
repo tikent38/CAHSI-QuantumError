@@ -23,6 +23,9 @@
 #   - the errors are exact, as in mapping_sweep.py (the exact chance of reading 1, with the readout error added), so
 #     there is no shot noise, and the pay-off point is found for each of the sweep's starting states
 #
+# For the paper: already run. It is the simulated side of research question 2: how far the break-even moves when each
+# side gets good or bad qubits. The daily runs use this file's error curves and ranking.
+#
 # The file is in three parts, each under a banner: 1. running the experiment (picking the mappings from the sweep, then
 # curves), 2. working out the results (pay_off_points), 3. writing the results (the CSV files, the report and the
 # plots). run(), at the bottom, does them in order.

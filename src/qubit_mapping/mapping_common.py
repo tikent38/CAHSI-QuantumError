@@ -10,8 +10,15 @@
 #   mapping_sweep_hardware.py     the sweep's good, average and poor mappings on the real ibm_fez, with the same shots
 #   mapping_panel_hardware.py     one fixed panel of mappings on the real machine, run again on many days
 #   calibration_snapshot.py       saves the machine's calibration in the form of the file downloaded from IBM Quantum
+#   panel_analysis.py             every panel run on every machine together: the paper's five research questions
+#   probe_model.py                the probe's math: a break-even from a few circuits with no code
+#   probe_check.py                that math tried on the calibration data simulator, where the right answer is known
+#   probe_joint.py                whether the probe's qubits flip independently, as that math assumes
 # Its code is in two parts: 1. running the experiment, and 3. writing the results. Each script works out its own
-# results (part 2)
+# results (part 2).
+#
+# For the paper: the last six are what it is run with now. The first five are finished, and each one's own header says
+# what it gave the paper
 import os
 import sys
 

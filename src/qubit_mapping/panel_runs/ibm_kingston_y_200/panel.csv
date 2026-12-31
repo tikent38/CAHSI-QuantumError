@@ -1,0 +1,41 @@
+option,q0,q1,q2,why,lengths,predicted_error_when_picked
+no correction,23,,,best qubit on 2026-12-18,50 100 200 400,0.014412
+"bit-flip, Toffoli",16,3,23,protects best qubit on 2026-12-18 (1),50 100 200 400,0.014282
+"bit-flip, Toffoli",22,21,23,protects best qubit on 2026-12-18 (2),50 100 200 400,0.014889
+"bit-flip, Toffoli",23,3,16,protects best qubit on 2026-12-18 (3),50 100 200 400,0.016678
+"bit-flip, Toffoli",124,125,123,best anywhere on 2026-12-18,50 100 200 400,0.013593
+no correction,123,,,"same qubit as bit-flip (124, 125, 123)",50 100 200 400,0.014826
+"phase-flip, Toffoli",16,3,23,protects best qubit on 2026-12-18 (1); best anywhere on 2026-12-18,50 100 200 400,0.017064
+"phase-flip, Toffoli",22,21,23,protects best qubit on 2026-12-18 (2),50 100 200 400,0.017093
+"phase-flip, Toffoli",23,3,16,protects best qubit on 2026-12-18 (3),50 100 200 400,0.019442
+no correction,149,,,Qiskit's pick on 2026-12-18,200,0.050388
+"bit-flip, Toffoli",149,150,148,Qiskit's pick on 2026-12-18,200,0.033281
+"phase-flip, Toffoli",149,150,148,Qiskit's pick on 2026-12-18,200,0.033658
+no correction,37,,,spread 1 of 6,200,0.023423
+no correction,25,,,spread 2 of 6,200,0.032801
+no correction,101,,,spread 3 of 6,200,0.045851
+no correction,132,,,spread 4 of 6,200,0.053007
+no correction,57,,,spread 5 of 6,200,0.067583
+no correction,18,,,spread 6 of 6,200,0.110494
+"bit-flip, Toffoli",143,142,144,spread 1 of 6,200,0.021209
+"bit-flip, Toffoli",60,62,61,spread 2 of 6,200,0.026699
+"bit-flip, Toffoli",24,23,22,spread 3 of 6,200,0.03175
+"bit-flip, Toffoli",154,153,155,spread 4 of 6,200,0.037658
+"bit-flip, Toffoli",6,5,4,spread 5 of 6,200,0.046339
+"bit-flip, Toffoli",119,133,132,spread 6 of 6,200,0.144071
+"phase-flip, Toffoli",41,40,36,spread 1 of 6,200,0.025014
+"phase-flip, Toffoli",53,54,52,spread 2 of 6,200,0.031203
+"phase-flip, Toffoli",45,46,37,spread 3 of 6,200,0.03725
+"phase-flip, Toffoli",132,134,133,spread 4 of 6,200,0.043751
+"phase-flip, Toffoli",32,34,33,spread 5 of 6,200,0.05385
+"phase-flip, Toffoli",77,84,85,spread 6 of 6,200,0.163597
+no correction,148,,,"same qubit as bit-flip (149, 150, 148)",200,0.051447
+no correction,144,,,"same qubit as bit-flip (143, 142, 144)",200,0.027539
+no correction,60,,,"same qubit as bit-flip (60, 62, 61)",200,0.025613
+no correction,22,,,"same qubit as bit-flip (24, 23, 22)",200,0.045162
+no correction,155,,,"same qubit as bit-flip (154, 153, 155)",200,0.048586
+no correction,4,,,"same qubit as bit-flip (6, 5, 4)",200,0.034654
+no correction,36,,,"same qubit as phase-flip (41, 40, 36)",200,0.029354
+no correction,52,,,"same qubit as phase-flip (53, 54, 52)",200,0.029954
+no correction,32,,,"same qubit as phase-flip (32, 34, 33)",200,0.062575
+no correction,77,,,"same qubit as phase-flip (77, 84, 85)",200,0.03648
